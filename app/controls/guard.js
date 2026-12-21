@@ -33,7 +33,7 @@ function centerButton(step, item) {
 }
 function needsReview(step) {
   // A control's name comes from the active app and cannot establish intent.
-  if (step.action.includes("click")) return true;
+  if (step.action.includes("click") || step.action === "drag") return true;
   if (step.action === "press")
     return step.effect === "send" || !safeKey.test(step.text);
   return [
@@ -47,6 +47,7 @@ function needsReview(step) {
 }
 const mutates = (s) =>
   s.action.includes("click") ||
+  s.action === "drag" ||
   [
     "type",
     "press",
@@ -613,20 +614,26 @@ class Guard {
     const unchanged = (frame) =>
       frame === observation.frame ||
       (local && this.patchMatches(observation.frame, frame, step));
+    const windowChanged = () =>
+      Boolean(
+        observation.window &&
+          this.activeWindow() &&
+          this.activeWindow() !== observation.window,
+      );
     let frame = await next();
-    let same = unchanged(frame);
+    let same = !windowChanged() && unchanged(frame);
     // A slow dialog should not cause the next step to land on the old UI.
     // Poll for visual feedback only, without resending input.
-    for (const ms of more && (local || step.action === "open")
-      ? [120, 180, 260]
-      : [120]) {
+    for (const ms of local || step.action === "open"
+      ? [120, 180, 280]
+      : [120, 180]) {
       if (!same) break;
       // If only unrelated areas are moving, a full-screen refresh is already
       // available to the model. Don't keep waiting on a ticking clock.
       if (ms > 120 && frame !== observation.frame) break;
       await this.delay(ms);
       frame = await next();
-      same = unchanged(frame);
+      same = !windowChanged() && unchanged(frame);
     }
     const goal =
       (local || step.effect === "send") &&

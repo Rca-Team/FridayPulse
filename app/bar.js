@@ -18,7 +18,7 @@ let prefs,
   hint = "",
   over = false,
   voice = false,
-  // One tap on Space mutes Jiwa while it listens.
+  // One tap on Space mutes Friday while it listens.
   muted = false,
   audioReady = false,
   busy = false,
@@ -274,7 +274,13 @@ function fail(e) {
 function finish({ kind, text, notice: problem }) {
   clearTimeout(startErrorTimer);
   if (kind === "notice") return notice(problem);
-  if (kind === "paused") return show("paused", text);
+  if (kind === "paused") {
+    if (voice) {
+      show("listening", text);
+      return;
+    }
+    return show("paused", text);
+  }
   if (kind === "missed" || kind === "note") {
     show("idle");
     hint = text;

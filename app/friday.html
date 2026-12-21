@@ -6,20 +6,34 @@
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; object-src 'none'"
     />
-    <title>Jiwa</title>
-    <link rel="stylesheet" href="jiwa.css" />
+    <title>Friday</title>
+    <link rel="stylesheet" href="friday.css" />
   </head>
   <body>
     <aside>
       <strong
-        ><svg viewBox="0 0 32 32">
+        ><svg viewBox="0 0 48 48">
+          <path
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.6"
+            stroke-linecap="round"
+            opacity=".65"
+            d="M12 28a10 10 0 0 0 10 10"
+          />
+          <path
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.6"
+            stroke-linecap="round"
+            d="M17 27a6 6 0 0 0 6 6"
+          />
           <path
             fill="currentColor"
             stroke="none"
-            d="M1 27 13 4Q16 -1 19 4L31 27 17 21 10 25 16 11 7 27Z"
-          />
-          <circle fill="currentColor" cx="16" cy="27" r="2" /></svg
-        >Jiwa</strong
+            d="M11 20 37 11 28 37 22 26Z"
+          /></svg
+        >Friday</strong
       >
       <nav>
         <button data-tab="home" class="selected">
@@ -41,8 +55,16 @@
         ><button data-theme="dark">Dark</button
         ><button data-theme="system">Auto</button>
       </div>
+      <div class="credit">
+        <img class="devAvatar" src="developer.png" alt="Gaurav" />
+        <div class="devMeta">
+          <span>Gaurav</span>
+          <small>Creator &amp; Developer</small>
+        </div>
+      </div>
     </aside>
     <main>
+      <div class="watermark" aria-hidden="true">FRIDAY · MADE BY GAURAV</div>
       <header>
         <button data-tab="models" id="model">Local commands</button
         ><span class="push"></span><span id="hands" hidden>Hands-free</span>
@@ -73,7 +95,7 @@
               ></progress>
               <div id="updateHint"></div>
               <label
-                ><input id="daily" type="checkbox" /> Check GitHub daily</label
+                ><input id="daily" type="checkbox" /> Check automatically on launch &amp; daily</label
               >
             </div>
           </div>
@@ -81,6 +103,20 @@
         <span id="privacy">Mic off</span
         ><button data-op="stop" id="stop">■ Stop <kbd>Esc</kbd></button>
       </header>
+      <div id="updateGate" hidden role="alertdialog" aria-modal="true" aria-labelledby="updateGateTitle">
+        <div class="updateGateCard">
+          <div class="updateGateIcon" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+              <path d="M12 3v12m-5-5 5 5 5-5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />
+            </svg>
+          </div>
+          <h2 id="updateGateTitle">Update required</h2>
+          <p id="updateGateText">A new version of Friday is ready. Updating automatically so you can continue.</p>
+          <progress id="updateGateBar" max="100" value="0" aria-label="Mandatory update progress"></progress>
+          <div id="updateGatePercent"></div>
+          <button id="updateGateAction" type="button" class="primary">Update &amp; restart</button>
+        </div>
+      </div>
       <section id="home">
         <div class="center">
           <div id="wave"></div>
@@ -100,7 +136,7 @@
           <form>
             <input
               id="prompt"
-              placeholder="Ask Jiwa…"
+              placeholder="Ask Friday…"
               aria-label="Command"
               maxlength="5000"
               autocomplete="off"
@@ -123,7 +159,7 @@
             </button>
           </div>
           <button class="wake" data-start data-windows>
-            Enable “Hey Jiwa”
+            Enable “Hey Friday”
           </button>
         </div>
         <footer>
@@ -133,7 +169,7 @@
       </section>
       <section id="voice" hidden>
         <h1>Voice</h1>
-        <p>Wake Jiwa once, then give follow-up commands.</p>
+        <p>Wake Friday once, then give follow-up commands.</p>
         <article>
           <h3>Microphone check</h3>
           <p>
@@ -162,7 +198,7 @@
           <label><input type="checkbox" id="smartMouse" /> Smart mouse</label>
           <p>
             Preview the click, then return the pointer to where you left it.
-            Move the mouse to take over. When a named control is missing, Jiwa
+            Move the mouse to take over. When a named control is missing, Friday
             can check its English label locally at 2× zoom. A match based only
             on a screenshot requires confirmation.
           </p>
@@ -178,25 +214,25 @@
             shortcuts</label
           >
           <p>
-            Double-tap Space to start or stop Jiwa. A live voice session shares
+            Double-tap Space to start or stop Friday. A live voice session shares
             your mic and screen. Tap once to mute or unmute the mic. Screen
             sharing continues while muted. Space also reaches the active app.
           </p>
         </article>
         <article data-windows>
-          <h3>Hey Jiwa</h3>
+          <h3>Hey Friday</h3>
           <p>
-            Windows listens locally in English (US). Say “Hey Jiwa” or “Hi
-            Jiwa”. A soft chime means Jiwa heard you. With AI voice, just talk
-            after the chime; Jiwa listens for Hey Jiwa again when the session
-            ends.
+            Windows listens locally in English (US). Say “Hey Friday” or
+            “Friday”. A soft chime means Friday heard you. With AI voice, just
+            talk after the chime; Friday listens for Hey Friday again when the
+            session ends.
           </p>
           <select id="mode" aria-label="Wake action">
             <option value="local">Local commands</option>
             <option value="live">Start AI voice after wake</option>
           </select>
           <p id="modeInfo"></p>
-          <button class="primary" data-start>Enable “Hey Jiwa”</button>
+          <button class="primary" data-start>Enable “Hey Friday”</button>
         </article>
         <article data-windows>
           <h3>Local phrases</h3>
@@ -216,7 +252,7 @@
             replies</label
           >
           <label
-            ><input type="checkbox" id="sound" /> Play a soft chime when Jiwa
+            ><input type="checkbox" id="sound" /> Play a soft chime when Friday
             starts or stops listening and finishes a quick action</label
           >
         </article>
@@ -241,7 +277,7 @@
             with AI</label
           >
           <p>
-            Include open window titles and up to 30 minutes of Jiwa actions with
+            Include open window titles and up to 30 minutes of Friday actions with
             supported AI requests. Titles can contain private information.
             Switching this off clears recent desktop actions and stops sharing
             conversation memory.
@@ -254,7 +290,7 @@
             restart</label
           >
           <p>
-            Jiwa keeps up to 16 recent requests, short replies and app names for
+            Friday keeps up to 16 recent requests, short replies and app names for
             30 minutes in this session. Turn this on to start a new encrypted
             history on this device for up to seven days. Switching it off clears
             that history.
@@ -278,7 +314,7 @@
             actions</label
           >
           <p id="routineInfo">
-            Jiwa runs routine actions directly. A screenshot-only match still
+            Friday runs routine actions directly. A screenshot-only match still
             asks for confirmation. Press Esc to stop.
           </p>
           <div class="fileRow">
@@ -288,7 +324,7 @@
           </div>
           <small id="taskFile" role="status"></small>
         </article>
-        <p>Choose how Jiwa understands your screen.</p>
+        <p>Choose how Friday understands your screen.</p>
         <article>
           <small>Current connection</small>
           <h3 id="provider">Local commands</h3>
@@ -308,7 +344,7 @@
           <h3>Custom API</h3>
           <p>
             Use an OpenAI-compatible vision server with /models and
-            /chat/completions. Jiwa tests a sample picture first.
+            /chat/completions. Friday tests a sample picture first.
           </p>
           <button data-op="server">Connect server</button>
           <button id="copy">Copy Ollama URL</button>
@@ -397,6 +433,17 @@
       </section>
       <section hidden id="history">
         <h1>Activity</h1>
+        <article class="devCard">
+          <img class="devAvatar lg" src="developer.png" alt="Gaurav" />
+          <div class="devMeta">
+            <h3>Gaurav</h3>
+            <p>
+              Creator &amp; Lead Developer of Friday · Hands-free AI voice &amp;
+              screen copilot for Windows.
+            </p>
+            <small>Made by Gaurav</small>
+          </div>
+        </article>
         <article id="analyticsCard" hidden>
           <label
             ><input
@@ -420,14 +467,14 @@
       </section>
     </main>
     <dialog>
-      <h2>Enable Hey Jiwa?</h2>
+      <h2>Enable Hey Friday?</h2>
       <p id="consent"></p>
-      <p>Stop switches listening off. Closing Jiwa ends the session.</p>
+      <p>Stop switches listening off. Closing Friday ends the session.</p>
       <button id="cancel">Cancel</button>
       <button class="primary" id="allow">Enable microphone</button>
     </dialog>
     <div id="toast" hidden role="status"></div>
     <script src="mic-check.js"></script>
-    <script src="jiwa-view.js"></script>
+    <script src="friday-view.js"></script>
   </body>
 </html>

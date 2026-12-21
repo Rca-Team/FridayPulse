@@ -383,7 +383,7 @@ class Gemini {
     turn.declined = declinedAction(raw);
     turn.possibleLaunch = null;
     turn.command =
-      /^(?:(?:please|jiwa|bhai|ab)[, ]+)*(?:open|click|press|close|switch|move|minimi[sz]e|maximi[sz]e|scroll|type|save|select|attach|send|arrange|launch|double[ -]click|right[ -]click)\s|(?:^|\s)(?:kholo|khol do|karo|kar do|kar de|खोलो|खोल दो|करो|कर दो|कर दे)[.!?।]*$/iu.test(
+      /^(?:(?:please|friday|friday|bhai|ab)[, ]+)*(?:open|click|press|close|switch|move|minimi[sz]e|maximi[sz]e|scroll|type|save|select|attach|send|arrange|launch|double[ -]click|right[ -]click)\s|(?:^|\s)(?:kholo|khol do|karo|kar do|kar de|खोलो|खोल दो|करो|कर दो|कर दे)[.!?।]*$/iu.test(
         raw.trim(),
       );
     // Replace a partial match when the next piece of speech arrives.
@@ -651,7 +651,7 @@ class Gemini {
         this.deadline(turn);
         for (const message of this.wire.text(
           missingDesktop
-            ? "No action was sent. Call desktop once with a wait step for Jiwa to run the local request."
+            ? "No action was sent. Call desktop once with a wait step for Friday to run the local request."
             : missingWindow
               ? "No window action was sent. Call desktop once with the requested window step or ask a short question if blocked. Requested step: " +
                 JSON.stringify(turn.builtin)
@@ -909,7 +909,7 @@ class Gemini {
         error.message === "Unsupported action" &&
         calls.some((c) =>
           c.args?.steps?.some?.((s) =>
-            ["drag", "move_window", "snap_window"].includes(s?.action),
+            ["move_window", "snap_window"].includes(s?.action),
           ),
         )
       )
@@ -1098,13 +1098,20 @@ class Gemini {
             (step) => !["wait", "label", "box", "line"].includes(step.action),
           )
         ) {
+          const openAlreadyFocused =
+            single &&
+            turn.builtin?.action === "open" &&
+            !missed &&
+            !failed &&
+            /^No visible change/i.test(output || "");
           turn.attempted = true;
           turn.unconfirmed =
-            missed ||
-            failed ||
-            /No visible change|Nothing was sent|could not be confirmed|typing stopped|key was not sent/i.test(
-              output || "",
-            )
+            !openAlreadyFocused &&
+            (missed ||
+              failed ||
+              /No visible change|Nothing was sent|could not be confirmed|typing stopped|key was not sent/i.test(
+                output || "",
+              ))
               ? "I couldn't confirm that action. Check the screen before trying again."
               : null;
         } else if (

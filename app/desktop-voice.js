@@ -10,7 +10,7 @@ function clean(input) {
     .replace(/[.!?।]+$/u, "")
     .replace(/\s+/gu, " ")
     .replace(
-      /^(?:(?:hey jiwa|jiwa|bhai|please|zara|ab|अभी|भाई|जरा)[, ]+)+/u,
+      /^(?:(?:hey friday|friday|hey friday|friday|bhai|please|zara|ab|अभी|भाई|जरा)[, ]+)+/u,
       "",
     )
     .replace(/(?:,? please)$/, "");

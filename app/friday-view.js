@@ -30,11 +30,67 @@ document.addEventListener("visibilitychange", () => {
   if (document.hidden) stopMicCheck();
 });
 window.addEventListener("pagehide", () => stopMicCheck());
+const reducedMotion = () =>
+  window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+const springFrames = new WeakMap();
+function springIn(el) {
+  if (!el) return;
+  const prev = springFrames.get(el);
+  if (prev) cancelAnimationFrame(prev);
+  if (reducedMotion()) {
+    el.style.opacity = "";
+    el.style.transform = "";
+    return;
+  }
+  let y = 10,
+    vy = 0,
+    alpha = 0.01,
+    last = performance.now();
+  const omega = (2 * Math.PI) / 0.34;
+  el.style.opacity = String(alpha);
+  el.style.transform = `translate3d(0, ${y}px, 0)`;
+  const step = (now) => {
+    const dt = Math.min(0.032, (now - last) / 1000);
+    last = now;
+    const f = -omega * omega * y - 2 * omega * vy;
+    vy += f * dt;
+    y += vy * dt;
+    alpha = Math.min(1, alpha + dt * 7);
+    if (Math.abs(y) < 0.15 && Math.abs(vy) < 1 && alpha >= 0.995) {
+      el.style.opacity = "";
+      el.style.transform = "";
+      springFrames.delete(el);
+      return;
+    }
+    el.style.opacity = alpha.toFixed(3);
+    el.style.transform = `translate3d(0, ${y.toFixed(2)}px, 0)`;
+    springFrames.set(el, requestAnimationFrame(step));
+  };
+  springFrames.set(el, requestAnimationFrame(step));
+}
+document.addEventListener("pointerdown", (e) => {
+  const btn = e.target?.closest?.("button");
+  if (!btn || btn.disabled) return;
+  btn.classList.add("pressing");
+  const clear = () => btn.classList.remove("pressing");
+  btn.addEventListener("pointerup", clear, { once: true });
+  btn.addEventListener("pointercancel", clear, { once: true });
+  btn.addEventListener("pointerleave", clear, { once: true });
+});
 function tab(id) {
   if (id !== "voice") stopMicCheck();
-  for (const s of all("section")) s.hidden = s.id !== id;
-  for (const b of all("nav button"))
-    b.classList.toggle("selected", b.dataset.tab === id);
+  for (const s of all("section")) {
+    const active = s.id === id;
+    const wasHidden = s.hidden;
+    s.hidden = !active;
+    if (active && wasHidden) springIn(s);
+  }
+  for (const b of all("nav button")) {
+    const selected = b.dataset.tab === id;
+    b.classList.toggle("selected", selected);
+    if (selected) b.setAttribute("aria-current", "page");
+    else b.removeAttribute("aria-current");
+  }
 }
 function toast(msg) {
   $("toast").hidden = false;
@@ -45,8 +101,8 @@ function toast(msg) {
 function mode() {
   const live = $("mode").value === "live";
   $("modeInfo").textContent = live
-    ? "Say “Hey Jiwa, open Chrome” for a shortcut. For AI, say “Hey Jiwa” and wait for Listening. Your provider can receive audio and primary screen images. Charges may apply."
-    : "Only the listed commands run. No cloud audio. After 30 seconds of silence, say Hey Jiwa again.";
+    ? "Say “Hey Friday, open Chrome” for a shortcut. For AI, say “Hey Friday” or “Friday” and wait for Listening. Your provider can receive audio and primary screen images. Charges may apply."
+    : "Only the listed commands run. No cloud audio. After 30 seconds of silence, say Hey Friday or Friday again.";
 }
 function paintUpdate(d) {
   const { phase, version, percent } = d.update || {};
@@ -76,15 +132,15 @@ function paintUpdate(d) {
     available: "Update available",
     manual: "Manual update",
     checking: "Checking for updates…",
-    installing: "Restarting Jiwa…",
+    installing: "Restarting Friday…",
     downloading: "Downloading update",
   };
   const hints = {
-    available: "Click to install and restart Jiwa.",
+    available: "Click to install and restart Friday.",
     current: "Click to check again.",
     waiting: "End your session, then click to restart.",
     downloading:
-      "Jiwa will restart after the download unless a session is active.",
+      "Friday will restart after the download unless a session is active.",
     offline: "Check your connection and click to retry.",
     retry: "Click to retry the installation.",
     manual: "Click to open the release page.",
@@ -94,16 +150,66 @@ function paintUpdate(d) {
   $("updateBar").hidden = !downloading;
   $("updateBar").value = percent || 0;
   $("updateHint").textContent =
-    "Jiwa " +
+    "Friday " +
     (version || d.version) +
+    " · Made by Gaurav" +
     (hints[phase] ? " · " + hints[phase] : "");
   $("daily").checked = d.daily && d.packaged;
+  $("daily").disabled = !!d.mandatoryUpdate;
   $("daily").parentElement.hidden = !d.packaged;
+  const gate = $("updateGate");
+  if (gate) {
+    const locked = !!(d.update?.required && version);
+    gate.hidden = !locked;
+    if (locked) {
+      $("updateGateTitle").textContent =
+        phase === "installing"
+          ? "Restarting Friday…"
+          : phase === "retry"
+            ? "Update required — retry"
+            : "Update required · v" + version;
+      $("updateGateText").textContent =
+        phase === "downloading"
+          ? "Downloading Friday " + version + ". It will install and restart automatically."
+          : phase === "installing"
+            ? "Installing Friday " + version + " and restarting…"
+            : phase === "retry"
+              ? "The download was interrupted. Click below to retry and continue using Friday."
+              : phase === "manual"
+                ? "Friday " + version + " must be installed before continuing."
+                : "A mandatory update to Friday " + version + " is ready. Update to continue.";
+      $("updateGateBar").hidden = !["downloading", "installing"].includes(phase);
+      $("updateGateBar").value = phase === "installing" ? 100 : percent || 0;
+      $("updateGatePercent").textContent =
+        phase === "downloading"
+          ? (percent || 0) + "%"
+          : phase === "installing"
+            ? "100%"
+            : "";
+      const gateBtn = $("updateGateAction");
+      gateBtn.disabled = ["checking", "downloading", "installing"].includes(phase);
+      gateBtn.textContent =
+        phase === "downloading"
+          ? "Downloading…"
+          : phase === "installing"
+            ? "Restarting…"
+            : phase === "retry"
+              ? "Retry update"
+              : phase === "manual"
+                ? "Get update"
+                : "Update & restart";
+    }
+  }
 }
 $("upgrade").onclick = () => {
   const version = current?.update?.version;
   return version ? action("install", version) : action("scan");
 };
+if ($("updateGateAction"))
+  $("updateGateAction").onclick = () => {
+    const version = current?.update?.version;
+    return version ? action("install", version) : action("scan");
+  };
 $("daily").onchange = () => action("daily", $("daily").checked);
 function paint(d) {
   paintUpdate(d);
@@ -136,7 +242,7 @@ function paint(d) {
   if (d.macBarShortcut !== undefined)
     $("macBarHint").textContent = d.macBarShortcut
       ? "Control + Space (⌃ Space) shows or hides the floating bar. Double Space works separately."
-      : "Control + Space is busy. Check Keyboard Shortcuts → Input Sources in macOS, then restart Jiwa. " +
+      : "Control + Space is busy. Check Keyboard Shortcuts → Input Sources in macOS, then restart Friday. " +
         (d.shortcut
           ? "Current shortcut · " + d.shortcut
           : "Use Floating bar in the sidebar.");
@@ -167,7 +273,7 @@ function paint(d) {
   $("routineInfo").textContent =
     d.review === "never"
       ? "Hands-free is on. Screenshot-only matches still require confirmation. Press Esc to stop."
-      : "Jiwa asks before some actions. Press Esc to stop.";
+      : "Friday asks before some actions. Press Esc to stop.";
   $("analyticsCard").hidden = !d.analyticsSupported;
   $("analytics").checked = !!d.analyticsEnabled;
   current = d;
@@ -204,12 +310,12 @@ function paint(d) {
       matters: "Sensitive actions",
     }[d.review] || "Settings");
   $("hands").hidden = d.review !== "never";
-  // Hey Jiwa and local dictation use Windows speech; the Freefall test needs
+  // Hey Friday and local dictation use Windows speech; the Freefall test needs
   // the developer's Python environment.
   for (const el of all("[data-windows]")) el.hidden = d.windows === false;
   $("demo").hidden = !d.lab;
   if (typeof d.sound === "boolean") $("sound").checked = d.sound;
-  // With a live voice model, Hey Jiwa should start the AI by default.
+  // With a live voice model, Hey Friday should start the AI by default.
   if (
     !modeChosen &&
     d.direct &&
@@ -242,7 +348,7 @@ function paint(d) {
     d.voiceEnabled === false
       ? "Enable Voice in Settings first."
       : d.chatAudio
-        ? "Voice requests send audio and screen images to ChatGPT. Jiwa selects an audio-capable model for the mic."
+        ? "Voice requests send audio and screen images to ChatGPT. Friday selects an audio-capable model for the mic."
         : "Direct audio is off. Turning it on sends microphone audio to ChatGPT during voice requests." +
           (d.packagedSpeech
             ? ""
@@ -254,7 +360,7 @@ function paint(d) {
       : listening
         ? "Mic on · Listening"
         : wake
-          ? "Mic on · Hey Jiwa"
+          ? "Mic on · Hey Friday"
           : "Mic off";
   $("privacy").classList.toggle("on", wake || listening);
   $("state").textContent = d.startingMic
@@ -268,7 +374,7 @@ function paint(d) {
           : d.active
             ? "Working…"
             : wake
-              ? "Say “Hey Jiwa”"
+              ? "Say “Hey Friday”"
               : "What can I do for you?";
   // Parking the bar to capture a frame triggers a visibility sync. Keep the
   // live transcript through that repaint, and clear it with the turn.
@@ -303,7 +409,7 @@ function paint(d) {
               : wake
                 ? d.wake === "armed"
                   ? "Wake to start AI voice and screen sharing."
-                  : "Follow up within 30 seconds without repeating Hey Jiwa."
+                  : "Follow up within 30 seconds without repeating Hey Friday."
                 : "Type a command or use the microphone.";
   $("wave").classList.toggle("active", !!(listening || d.active || lab));
   const micModel =
@@ -318,7 +424,7 @@ function paint(d) {
   if (micModel && micModel !== d.model)
     $("detail").textContent = "Text: " + d.model + " · Voice: " + micModel;
   for (const b of all("[data-start]"))
-    b.textContent = wake ? "Turn off Hey Jiwa" : "Enable “Hey Jiwa”";
+    b.textContent = wake ? "Turn off Hey Friday" : "Enable “Hey Friday”";
   $("mode").disabled = wake;
   $("liveReplies").checked = d.liveReplies !== false;
   if (heard) $("hint").textContent = "Heard · " + heard;
@@ -399,8 +505,8 @@ for (const b of all("[data-start]"))
     }
     $("consent").textContent =
       $("mode").value === "live"
-        ? "Windows listens locally. Hey Jiwa followed by a listed shortcut runs it automatically. Nearby voices can trigger actions. Hey Jiwa alone starts sharing microphone audio and the primary display with your AI provider. Usage may cost money."
-        : "Your mic stays on locally until Stop. After “Hey Jiwa”, recognized app and navigation commands run automatically. Nearby voices can trigger actions. Say “go to sleep” for standby.";
+        ? "Windows listens locally. Hey Friday or Friday followed by a listed shortcut runs it automatically. Nearby voices can trigger actions. Hey Friday or Friday alone starts sharing microphone audio and the primary display with your AI provider. Usage may cost money."
+        : "Your mic stays on locally until Stop. After “Hey Friday” or “Friday”, recognized app and navigation commands run automatically. Nearby voices can trigger actions. Say “go to sleep” for standby.";
     dialog.showModal();
   };
 $("cancel").onclick = () => dialog.close();
@@ -459,8 +565,8 @@ function jobHint() {
     ? "What should I remind you about?"
     : "What should I look up?";
   $("taskHelp").textContent = reminder
-    ? "Choose a local time. Keep Jiwa open for notifications."
-    : "Only the topic goes to Wikipedia and Wikidata. Leave the time blank to start now. Keep Jiwa open for scheduled tasks.";
+    ? "Choose a local time. Keep Friday open for notifications."
+    : "Only the topic goes to Wikipedia and Wikidata. Leave the time blank to start now. Keep Friday open for scheduled tasks.";
   $("jobAdd").textContent = reminder
     ? "Set reminder"
     : $("jobAt").value

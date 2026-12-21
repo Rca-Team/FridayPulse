@@ -8,7 +8,7 @@ const { translate } = require("../app/i18n");
 const release = (version, ...names) => ({
   tag_name: "v" + version,
   assets: names.map((name) => ({
-    name: name.startsWith("latest") ? name : "Jiwa-" + version + "-" + name,
+    name: name.startsWith("latest") ? name : "Friday-" + version + "-" + name,
     state: "uploaded",
   })),
 });
@@ -17,7 +17,7 @@ const manifest = {
   version: "0.10.1",
   files: [
     {
-      url: "Jiwa-0.10.1-mac-arm64.zip",
+      url: "Friday-0.10.1-mac-arm64.zip",
       sha512: Buffer.alloc(64).toString("base64"),
     },
   ],
@@ -403,4 +403,50 @@ test("disabled daily checks make no request and manual checks recover from offli
   assert.equal(client.status.phase, "offline");
   await client.scan();
   assert.equal(client.status.phase, "current");
+});
+
+test("mandatory updates automatically download, install and lock status on packaged builds", async () => {
+  const { client, events } = fixture([], {
+    mandatory: true,
+    busy: () => true,
+  });
+  const phases = [];
+  client.changed = () => phases.push({ ...client.status });
+  client.schedule(false);
+  try {
+    assert.equal(client.enabled, true);
+    await client.scan(true);
+  } finally {
+    client.schedule(false);
+  }
+  assert.equal(client.required, true);
+  assert.equal(phases[0].phase, "available");
+  assert.equal(phases[0].required, true);
+  assert.equal(phases.at(-1).phase, "installing");
+  assert.deepEqual(events.slice(-2), ["stop", "install"]);
+});
+
+test("mandatory launch check runs after 3s, daily thereafter, and throttles focus checks", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
+  let calls = 0;
+  const { client } = fixture([], {
+    mandatory: true,
+    request: async () => {
+      calls++;
+      return Response.json([]);
+    },
+  });
+  client.schedule(false, () => client.scan(true));
+  try {
+    t.mock.timers.tick(3000);
+    await new Promise(setImmediate);
+    assert.equal(calls, 1);
+    await client.checkOnFocus(() => client.scan(true));
+    assert.equal(calls, 1);
+    t.mock.timers.tick(24 * 60 * 60 * 1000);
+    await new Promise(setImmediate);
+    assert.equal(calls, 2);
+  } finally {
+    client.schedule(false);
+  }
 });

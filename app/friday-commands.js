@@ -1,6 +1,12 @@
-// "Hey Jiwa, …" typed or heard: drop the wake words before matching.
+// "Hey Friday, …" / "Friday, …" typed or heard: drop the wake words before matching.
 const { wake } = require("./wake.json");
-const names = [...new Set(wake.map((w) => w.split(" ").slice(1).join(" ")))];
+const names = [
+  ...new Set(
+    wake
+      .map((w) => (w.includes(" ") ? w.split(" ").slice(1).join(" ") : w))
+      .filter(Boolean),
+  ),
+];
 const prefix = new RegExp(
   "^(?:(?:hey|hi|hello|okay|ok) )?(?:" + names.join("|") + ")[ ,]+",
   "i",
@@ -46,7 +52,7 @@ function translateCommand(s, platform = process.platform) {
     return "press meta+d";
   return raw
     .replace(
-      /^(?:ab |phir |अब |फिर )?(notepad|(?:google )?chrome|calculator|settings|कैलकुलेटर|(?:गूगल )?क्रोम) (?:ko |को )?(kholo|khol lo|khol do|open karo|open kar do|खोलो|खोल लो|खोल दो)[.!?।]?$/i,
+      /^(?:ab |phir |अब |फिर )?(notepad|(?:google )?chrome|calculator|settings|कैलकुलेटर|(?:गूगल )?क्रोम) (?:ko |को )?(kholo|khol lo|khol do|khol|open karo|open kar do|open kar|खोलो|खोल लो|खोल दो)[.!?।]?$/i,
       "open $1",
     )
     .replace(/^open कैलकुलेटर$/, "open calculator")
@@ -128,7 +134,7 @@ function search(s, previous) {
 // Only the first joining word splits, and the caller checks that the first
 // part is a whole command of its own. Text to type is never split.
 const joiner =
-  /,?\s+(?:aur phir|aur fir|and then|uske baad|iske baad|aur|and|phir|fir|then|और फिर|उसके बाद|और|फिर)\s+/i;
+  /,?\s+(?:aur phir|aur fir|and then|uske baad|iske baad|ke baad|aur|and|also|phir|fir|then|और फिर|उसके बाद|के बाद|और|फिर)\s+/i;
 function splitCommand(s) {
   const command = s.trim().replace(prefix, "");
   if (/^(?:type|likho|लिखो|type karo) /i.test(command)) return [command];
@@ -141,7 +147,7 @@ function splitCommand(s) {
   if (linked && !joiner.test(linked[1]))
     return [linked[1] + " kholo", linked[2]];
   const separated =
-    /^((?:(?:open|launch|start) [^,।\n]{1,75}?|[^,।\n]{1,75}? (?:kholo|khol (?:do|de|lo)|open karo|खोलो|खोल (?:दो|दे|लो))))(?:[,।]\s*|\.\s+|\s+(?=usme(?:in)? |uske andar |उसमें |उसके अंदर ))(?!(?:and |aur |then |phir |फिर |और ))(.+)$/isu.exec(
+    /^((?:(?:open|launch|start) [^,।\n]{1,75}?|[^,।\n]{1,75}? (?:kholo|khol (?:do|de|lo)|open karo|open kar(?: do| de)?|खोलो|खोल (?:दो|दे|लो))))(?:[,।]\s*|\.\s+|\s+(?=usme(?:in)? |uske andar |उसमें |उसके अंदर ))(?!(?:and |aur |then |phir |फिर |और ))(.+)$/isu.exec(
       command,
     );
   if (separated && !joiner.test(separated[1]) && !/^\s/.test(separated[2]))

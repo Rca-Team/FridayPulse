@@ -121,12 +121,12 @@ const {
 const { checkOpened, knownWindow, matchesApp } = require("./open-check");
 const { Desktop } = require("./desktop-state");
 const { Journal } = require("./journal");
-// Jiwa's own windows are never in the list.
+// Friday's own windows are never in the list.
 const ownNames = () =>
   [
     process.execPath && path.basename(process.execPath),
     app.getName?.(),
-    "app.jiwa.desktop",
+    "app.friday.desktop",
   ].filter(Boolean);
 let openWindows;
 const desktop = () =>
@@ -136,7 +136,7 @@ const desktop = () =>
   }));
 const journal = new Journal();
 function rememberAction(text) {
-  if (config.shareDesktop === true) journal.add(text);
+  if (config.shareDesktop !== false) journal.add(text);
 }
 const {
   operations,
@@ -147,10 +147,16 @@ const {
 } = require("./window-control");
 const { Layouts, layoutArea } = require("./layout");
 const { desktopRequest: basicDesktop } = require("./desktop-voice");
+const { parsePrintIntent, executePrint } = require("./print");
+const { getPrintersCached, formatContextPack } = require("./context-pack");
+const { FastDecider } = require("./fast-decide");
+const fastDecider = new FastDecider();
 const { planRequest, heading, uncertain, resumable } = require("./task-plan");
 const { identify, closeVision } = require("./visual-target");
 const { ContextMemory } = require("./context-memory");
+const { Personalization } = require("./personalization");
 const memory = new ContextMemory();
+const personalization = new Personalization();
 const { Attempts, Progress, semantic } = require("./evidence");
 const { Studio } = require("./studio");
 const attempts = new Attempts();
@@ -205,8 +211,8 @@ const {
 const { language, translate } = require("./i18n");
 let locale = "en";
 const tr = (text, values) =>
-  translate(locale, text, values).replaceAll("Opensky", "Jiwa");
-const jiwa = require("./jiwa");
+  translate(locale, text, values).replaceAll("Opensky", "Friday");
+const friday = require("./friday");
 let hub;
 let visibility;
 const provider = () =>
@@ -290,7 +296,7 @@ let bar,
   live,
   voice = false,
   awaitingMic = false,
-  // When the microphone was muted, or 0. Muted, nothing said leaves Jiwa.
+  // When the microphone was muted, or 0. Muted, nothing said leaves Friday.
   muted = 0,
   busy = false,
   epoch = 0,
@@ -315,7 +321,7 @@ function packagedWhisper() {
   if (linux || process.env.OPENSKY_WHISPER_PORT) return;
   const server = new WhisperServer(packagedPrograms("whisper"));
   server.incomplete = !server.available();
-  // Jiwa's small installers intentionally omit the optional voice pack.
+  // Friday's small installers intentionally omit the optional voice pack.
   // Keep a damaged pack isolated from external services, but never advertise
   // it as ready. Preserve an explicit local-only choice even when unavailable.
   if (server.incomplete) {
@@ -362,7 +368,7 @@ const ui = (name, data) => {
               "Action unconfirmed · Check the floating bar",
           reply: "Response received",
           notice: island?.available
-            ? "Check Jiwa at the top of the screen"
+            ? "Check Friday at the top of the screen"
             : "Check the floating bar",
           missed: "Try again",
           paused: "Paused for review",
@@ -384,7 +390,7 @@ const status = (text) => {
   doingNow = text;
   ui("status", text);
 };
-// One tap on Space mutes Jiwa while it listens, and another unmutes it. The
+// One tap on Space mutes Friday while it listens, and another unmutes it. The
 // microphone stays open, so unmuting is instant, but what it hears goes
 // nowhere: not to the AI, the question's answer or the island's voice.
 function setMuted(on) {
@@ -394,8 +400,8 @@ function setMuted(on) {
   ui("muted", on);
   haptic();
 }
-// Jiwa's own key presses reach the same keyboard state as the person's. A
-// Space that Jiwa sends (to pause a video, say) mustn't mute or stop it.
+// Friday's own key presses reach the same keyboard state as the person's. A
+// Space that Friday sends (to pause a video, say) mustn't mute or stop it.
 let ownKeysUntil = 0;
 async function ownKeys(send) {
   ownKeysUntil = Infinity;
@@ -411,7 +417,7 @@ function stepNote(text) {
   hub?.notify("step", text);
   island?.ui("status", text);
 }
-// On a MacBook with a notch Jiwa listens and works from the island, and the
+// On a MacBook with a notch Friday listens and works from the island, and the
 // floating bar opens only when asked for by name: its shortcut or Floating
 // controls. Other Macs and Windows keep the bar.
 function islandReady() {
@@ -425,7 +431,7 @@ function islandListens() {
 function stepAside() {
   if (!bar.isDestroyed() && bar.isVisible() && !bar.isFocused()) bar.hide();
 }
-// The app in front keeps the keyboard while Jiwa listens from the island.
+// The app in front keeps the keyboard while Friday listens from the island.
 function listenOnIsland() {
   stepAside();
   previous = driver.active?.();
@@ -520,7 +526,7 @@ const guard = new Guard({
     const spoken = await canHearAnswer(proposal.signal);
     const display = shared();
     // With a notch the question drops from the island, unless the bar is up,
-    // or was put aside for a picture and comes back for the question, or Jiwa
+    // or was put aside for a picture and comes back for the question, or Friday
     // works on another display.
     const notch =
       island?.available &&
@@ -572,7 +578,7 @@ const guard = new Guard({
   reviewMode,
   patchMatches: comparePatch,
 });
-// Jiwa is hands-free unless someone chose to review actions in Settings.
+// Friday is hands-free unless someone chose to review actions in Settings.
 function reviewMode() {
   return config.reviewMode || "never";
 }
@@ -659,6 +665,7 @@ const updates = new Updates({
   app,
   shell,
   Notification,
+  mandatory: true,
   busy: () => busy || voice || reviewing() || hub?.occupied(),
   beforeRestart: () => stop(),
   // The bar asks, so the answer is one of its two buttons.
@@ -690,14 +697,14 @@ updates.downloaded = () => metrics.send("update_downloaded");
 updates.announce = (version) => {
   if (!Notification.isSupported()) return;
   const notice = new Notification({
-    title: "Jiwa " + version + " is available",
-    body: "Open Jiwa to review the update.",
+    title: "Friday " + version + " is available",
+    body: "Open Friday to review the update.",
   });
   notice.on("click", () => hub?.show());
   notice.show();
 };
 function scheduleUpdates() {
-  updates.schedule(config.automaticUpdates !== false, () => updates.scan(true));
+  updates.schedule(true, () => updates.scan(true));
 }
 // Name GitHub before the first daily check. The bar shows this only when it
 // has nothing else to say, so it comes back until someone answers.
@@ -1251,6 +1258,7 @@ function clearOverlay() {
 }
 function cancel() {
   attempts.clear();
+  fastDecider.reset();
   if (planProgress) showPlan(null);
   memoryInput = "";
   // Whisper interrupts at speech onset, before we know the next command.
@@ -1281,13 +1289,13 @@ function stop(message = "") {
   voice = busy = false;
   awaitingMic = false;
   muted = 0;
-  // The dashboard plays the closing chime and listens for Hey Jiwa again.
+  // The dashboard plays the closing chime and listens for Hey Friday again.
   if (listened) {
     hub?.notify("ended", "Voice session ended");
     haptic();
   }
   visibility?.restore();
-  presence?.setToolTip("Jiwa");
+  presence?.setToolTip("Friday");
   globalShortcut.unregister("Escape");
   ui("reset");
   if (message) problem(message);
@@ -1317,11 +1325,19 @@ function finish(message, kind = "done") {
   attempts.clear();
   if (memoryInput && kind === "done" && !uncertain(message))
     studio.learn(memoryInput);
-  if (memoryInput) memory.record(memoryInput, message, kind);
+  if (memoryInput) {
+    memory.record(memoryInput, message, kind);
+    personalization.learnInteraction(
+      memoryInput,
+      message,
+      kind,
+      frontApp()?.name || "",
+    );
+  }
   memoryInput = "";
   guard.reset(numbers.active);
   visibility?.restore();
-  presence?.setToolTip(voice ? listeningTip() : "Jiwa");
+  presence?.setToolTip(voice ? listeningTip() : "Friday");
   disarm();
   busy = false;
   end(kind, message);
@@ -1376,7 +1392,7 @@ function arm() {
       }
       if (id !== monitor) return;
       if (bar.isDestroyed()) return disarm();
-      if (moved(current) || driver.typing() || bar.isFocused()) {
+      if (moved(current) || driver.typing() || (!voice && bar.isFocused())) {
         live?.interrupt();
         finish(tr("Paused. You took over."), "paused");
       }
@@ -1483,7 +1499,7 @@ function mark(s) {
 async function openProgram(name) {
   if (process.platform === "win32" && name === "chrome") {
     await new Promise((ok, fail) => {
-      const child = require("node:child_process").spawn(jiwa.chrome(), [], {
+      const child = require("node:child_process").spawn(friday.chrome(), [], {
         detached: true,
         stdio: "ignore",
       });
@@ -1549,6 +1565,7 @@ function doing({ action, text }) {
       click: "Clicking",
       double_click: "Clicking",
       right_click: "Clicking",
+      drag: "Dragging",
       type: "Typing",
       press: "Pressing keys",
       scroll: "Scrolling",
@@ -2077,7 +2094,7 @@ async function execute(steps, localOnly, resolveStep, expectedWindow) {
         if (!(resolveStep && s.visualOnly)) s = await guard.aim(s);
         if (token !== epoch) throw Error("Cancelled");
       }
-      const pointerInput = a.includes("click") || a === "scroll";
+      const pointerInput = a.includes("click") || a === "scroll" || a === "drag";
       const scopedWheel =
         a === "scroll" && process.platform === "win32" && !!driver.scrollPoint;
       const wheelWindow = scopedWheel && driver.active();
@@ -2278,7 +2295,7 @@ async function execute(steps, localOnly, resolveStep, expectedWindow) {
         let directory;
         if (s.text === "choose") {
           const picked = await dialog.showOpenDialog({
-            title: "Where should Jiwa save the screenshot?",
+            title: "Where should Friday save the screenshot?",
             properties: ["openDirectory", "createDirectory"],
           });
           if (picked.canceled || !picked.filePaths[0])
@@ -2289,7 +2306,7 @@ async function execute(steps, localOnly, resolveStep, expectedWindow) {
         const file = await taskFiles.save(image, s.text, signal, directory);
         result =
           "Screenshot saved in " +
-          (directory ? "chosen folder" : s.text || "Pictures/Jiwa") +
+          (directory ? "chosen folder" : s.text || "Pictures/Friday") +
           ": " +
           file;
         stepNote(result);
@@ -2304,7 +2321,7 @@ async function execute(steps, localOnly, resolveStep, expectedWindow) {
           s.text,
           async () => {
             const picked = await dialog.showOpenDialog({
-              title: "Choose a file for Jiwa",
+              title: "Choose a file for Friday",
               properties: ["openFile"],
             });
             return picked.canceled ? null : picked.filePaths[0];
@@ -2336,7 +2353,7 @@ async function execute(steps, localOnly, resolveStep, expectedWindow) {
         if (reviewMode() !== "never") {
           const { response } = await dialog.showMessageBox({
             type: "question",
-            title: "Jiwa",
+            title: "Friday",
             message: "Attach this file to the current browser page?",
             detail:
               file +
@@ -2420,7 +2437,7 @@ async function execute(steps, localOnly, resolveStep, expectedWindow) {
           if (!localOnly)
             result = [
               result,
-              `${s.text} was already open, so Jiwa switched to it instead of opening another.`,
+              `${s.text} was already open, so Friday switched to it instead of opening another.`,
             ]
               .filter(Boolean)
               .join(" ");
@@ -2711,6 +2728,50 @@ async function execute(steps, localOnly, resolveStep, expectedWindow) {
           await delay(35);
         }
       }
+      if (a === "drag") {
+        const dest = {
+          x:
+            bounds.x +
+            Math.min(bounds.width - 1, Math.round((s.toX * bounds.width) / 1000)),
+          y:
+            bounds.y +
+            Math.min(
+              bounds.height - 1,
+              Math.round((s.toY * bounds.height) / 1000),
+            ),
+        };
+        if (driver.pressing?.()) throw Error("Paused · You took control");
+        claim(before.target?.control);
+        inputSent = true;
+        const startPt = mac || compositor ? last : screen.dipToScreenPoint(last);
+        await driver.mouseDown(startPt, "left");
+        try {
+          await delay(60);
+          const stepsCount = config.slow ? 18 : 12;
+          for (let stepIdx = 1; stepIdx <= stepsCount; stepIdx++) {
+            if (token !== epoch || signal.aborted) throw Error("Cancelled");
+            if (driver.pressing?.()) throw Error("Paused · You took control");
+            const nextPt = {
+              x: Math.round(last.x + ((dest.x - last.x) * stepIdx) / stepsCount),
+              y: Math.round(last.y + ((dest.y - last.y) * stepIdx) / stepsCount),
+            };
+            const screenPt =
+              mac || compositor ? nextPt : screen.dipToScreenPoint(nextPt);
+            await (driver.mouseDrag ? driver.mouseDrag(screenPt) : driver.move(screenPt));
+            await delay(config.slow ? 22 : 14);
+          }
+          last = dest;
+          await delay(50);
+        } finally {
+          const endPt = mac || compositor ? last : screen.dipToScreenPoint(last);
+          await driver.mouseUp(endPt, "left").catch(() => {});
+        }
+        if (home) {
+          await delay(35);
+          await putBack();
+          if (token !== epoch) throw Error("Cancelled");
+        }
+      }
       if (a === "scroll") {
         const wheel =
           process.platform === "win32" && config.slow
@@ -2949,6 +3010,8 @@ async function recoverChange(
 }
 const handsFree =
   "Hands-free mode. Carry out the user's requested steps without routine approval questions or narration. If a step fails, inspect the new screenshot and try a different visible control when safe. Never guess another app, site, file or window. If the goal is ambiguous, a required detail is missing or you remain blocked, ask one short question that will let you continue. Stop at once when the user says stop, presses Esc or takes over the mouse or keyboard.";
+const smartCursorAlgorithm =
+  "Visual & Cursor-First Decision Engine: Always analyze the captured screenshot and visible controls list before acting. Prefer precision mouse/cursor actions (click, double_click, right_click, drag with target name and center x,y) over blind keyboard shortcuts whenever a button, link, tab, icon, file, menu, or input box is visible. Use double_click to open desktop/Explorer files and folders, right_click for context menus, and drag (x,y -> toX,toY) to drag-and-drop across apps (WhatsApp, Chrome, Antigravity, Friday). When opening an app reveals a profile picker or dialog (e.g. 'Who's using Chrome?'), handle it visually before typing. Think step by step from the live screen and adapt if a control moves rather than giving up.";
 // Hinglish is shown in Latin letters, even when speech comes back in Devanagari.
 const latin = (text) =>
   languageCode(config.language) === "hi-Latn" ? romanize(text) : text;
@@ -3029,8 +3092,10 @@ function connect(voiceSession = false) {
       languageInstructions(config.language),
       !linux &&
         Client === Gemini &&
-        "For a new browser tab, minimizing all windows, arranging apps or websites, swapping sides or undoing a layout, call desktop once with a wait step. Jiwa handles these requests from the user's transcript. For multi-step work check one result before acting on the next. Do not announce success before the desktop result. If the result is uncertain, say so and never repeat an uncertain click.",
+        "For a new browser tab, minimizing all windows, arranging apps or websites, swapping sides or undoing a layout, call desktop once with a wait step. Friday handles these requests from the user's transcript. For multi-step work check one result before acting on the next. Do not announce success before the desktop result. If the result is uncertain, say so and never repeat an uncertain click.",
       reviewMode() === "never" && handsFree,
+      smartCursorAlgorithm,
+      personalization.summarize(),
       config.preferences,
     ]
       .filter(Boolean)
@@ -3064,14 +3129,29 @@ function connect(voiceSession = false) {
       const includeDesktop =
         frame &&
         share &&
-        config.shareDesktop === true &&
+        config.shareDesktop !== false &&
         provider() !== "minicpm";
-      const [windows, controls] = await Promise.all([
+      const [windows, controls, printers] = await Promise.all([
         includeDesktop ? desktop().describe() : "",
         guard.observe(frame, names),
+        includeDesktop ? getPrintersCached() : [],
       ]);
-      if (!includeDesktop || !config.shareDesktop) return controls;
-      return [journal.describe(), windows, controls, memory.describe()]
+      if (!includeDesktop) return controls;
+      const contextPack = formatContextPack({
+        printers,
+        activeFile: taskFiles.current?.file || "",
+        preferences: config.preferences || "",
+        personalization: personalization.summarize(),
+        activeWindow: windows || "",
+        requestText: request || "",
+      });
+      return [
+        journal.describe(),
+        windows,
+        controls,
+        memory.describe(),
+        contextPack,
+      ]
         .filter(Boolean)
         .join("\n");
     },
@@ -3083,6 +3163,26 @@ function connect(voiceSession = false) {
       const words = latin(text).slice(-160);
       ui("heard", words);
       hub?.notify("heard", words);
+      if (!busy) {
+        const fast = fastDecider.evaluate(text, {
+          language: config.language,
+          isPartial: true,
+        });
+        if (fast.decision === "act") {
+          const token = epoch;
+          if (fast.printIntent) {
+            void executePrint({
+              hint: fast.printIntent.printerHint,
+              filePath: taskFiles.current?.file || "",
+              pressShortcut: driver.press,
+            }).then((res) => {
+              if (token === epoch) finish(res.message, "done");
+            });
+          } else if (fast.step) {
+            void act([fast.step], true).catch(() => {});
+          }
+        }
+      }
     },
     playAudio: (chunk) => {
       if (voice && config.liveReplies !== false && !reviewing())
@@ -3247,7 +3347,7 @@ ipcMain.on("audio", (event, bytes) => {
   }
   if (muted) {
     // A second of silence lets the AI end a turn cut off mid-word. After
-    // that nothing is sent until Jiwa is unmuted.
+    // that nothing is sent until Friday is unmuted.
     if (!reviewing() && performance.now() - muted < 1000)
       live?.audio(new Uint8Array(bytes?.byteLength || 0));
     return;
@@ -3361,10 +3461,7 @@ async function startListening(requested, automatic) {
       delay,
     );
     if (requested !== epoch || bar.isDestroyed()) return;
-    if (!target || bar.isFocused() || current !== target) {
-      stop("Paused · Click the window you want to use, then try again.");
-      return;
-    }
+    if (bar.isFocused() && current !== target) bar.showInactive();
   }
   voice = true;
   muted = 0;
@@ -3609,7 +3706,7 @@ async function continueChain(text, after, id) {
   return run(text, after);
 }
 function queueFollowUp(input) {
-  const later = jiwa.followUp.exec(input.trim());
+  const later = friday.followUp.exec(input.trim());
   if (
     !later ||
     (!busy && !chainTimer) ||
@@ -3633,7 +3730,7 @@ function directOpen(text) {
       task.steps[0]?.kind === "local" &&
       task.steps[0].step?.action === "open"
     );
-  return local(jiwa.splitCommand(text)[0], config.language)?.action === "open";
+  return local(friday.splitCommand(text)[0], config.language)?.action === "open";
 }
 async function run(input, after) {
   if (process.platform === "win32") refreshApplications();
@@ -3653,7 +3750,7 @@ async function run(input, after) {
   let desktopIntent = !isWorkflow(input) && desktopRequest(input);
   if (!desktopIntent && !isWorkflow(input)) {
     input = correctedLaunch(input, config.language);
-    const [head, rest] = jiwa.splitCommand(input);
+    const [head, rest] = friday.splitCommand(input);
     const firstTask = rest && desktopRequest(head);
     if (rest && (firstTask || local(head, config.language))) {
       desktopIntent = firstTask;
@@ -3670,7 +3767,7 @@ async function run(input, after) {
   acted = false;
   changedStreak = 0;
   const command = numberCommand(
-    jiwa.translateCommand(input),
+    friday.translateCommand(input),
     numbers.active,
     config.language,
   );
@@ -3681,9 +3778,10 @@ async function run(input, after) {
       : { action: "numbers", command };
   const target = !step && pointTarget(input, config.language);
   const saved = isWorkflow(input);
+  const printIntent = !desktopIntent && !saved && !step && parsePrintIntent(input);
   // File operations stay local on GNOME. Replay still requests sharing.
   const localWorkflow = driver.gnome && saved && managesWorkflows(input);
-  if (!desktopIntent && !saved && !step && !configured() && !target) {
+  if (!desktopIntent && !saved && !step && !printIntent && !configured() && !target) {
     ui("draft", input);
     setup.open("ai");
     return;
@@ -3694,7 +3792,9 @@ async function run(input, after) {
   if (desktopIntent?.kind !== "resume") pendingPlan = null;
   metrics.send(
     "command_started",
-    desktopIntent || saved || step || !configured() ? "local" : provider(),
+    desktopIntent || saved || step || printIntent || !configured()
+      ? "local"
+      : provider(),
   );
   watchEscape();
   clearTimeout(idleTimer);
@@ -3732,6 +3832,15 @@ async function run(input, after) {
               ? "note"
               : "done",
         );
+    } else if (printIntent) {
+      await delay(35);
+      if (token !== epoch) return;
+      const result = await executePrint({
+        hint: printIntent.printerHint,
+        filePath: taskFiles.current?.file || "",
+        pressShortcut: driver.press,
+      });
+      if (token === epoch) finish(result.message, "done");
     } else if (saved) {
       await delay(35);
       if (token !== epoch) return;
@@ -3921,6 +4030,8 @@ else
         console.warn("Could not read preferences. Using defaults.");
       }
     }
+    if (!waylandOnly && config.shareControls === undefined)
+      config.shareControls = true;
     studio.init({
       directory: app.getPath("userData"),
       documents: () => app.getPath("documents"),
@@ -3929,13 +4040,16 @@ else
       notify: (body) => {
         const { Notification } = require("electron");
         if (Notification.isSupported())
-          new Notification({ title: "Jiwa", body }).show();
+          new Notification({ title: "Friday", body }).show();
       },
     });
     memory.init(
-      path.join(app.getPath("userData"), "jiwa-history.enc"),
+      path.join(app.getPath("userData"), "friday-history.enc"),
       safeStorage,
       config.rememberChats === true,
+    );
+    personalization.init(
+      path.join(app.getPath("userData"), "personalization.json"),
     );
     try {
       if (!waylandOnly) metrics.start(config.analytics);
@@ -4058,7 +4172,7 @@ else
           if (!bar.isDestroyed()) bar.hide();
           island.hide();
         },
-        // A click on the island opens Jiwa itself, not the bar.
+        // A click on the island opens Friday itself, not the bar.
         open: () => (hub ? hub.show() : show()),
         tr,
       });
@@ -4067,12 +4181,13 @@ else
       bar.on("show", () => island.render());
       bar.on("hide", () => island.render());
     }
-    // Two quick taps on Space turn Jiwa on, and off again. One tap on its
+    // Two quick taps on Space turn Friday on, and off again. One tap on its
     // own mutes or unmutes it while it listens.
     function updateSpaceWatch() {
       stopSpaceWatch?.();
       stopSpaceWatch = null;
-      if (!driver.spaceKey || waylandOnly || !config.spaceShortcuts) return;
+      if (!driver.spaceKey || waylandOnly || config.spaceShortcuts === false)
+        return;
       stopSpaceWatch = watchDoubleSpace(
         driver.spaceKey,
         () => {
@@ -4124,7 +4239,9 @@ else
       state: presenceState,
       choose,
       open: () => {
-        // In tray-only mode there is no taskbar button to restore Jiwa.
+        if (hub && !hub.window.isDestroyed() && !hub.window.isVisible())
+          return hub.show();
+        // In tray-only mode there is no taskbar button to restore Friday.
         if (process.platform === "win32" && config.show === "bar" && hub)
           return hub.show();
         return show();
@@ -4138,7 +4255,7 @@ else
     app.on("activate", (_, visible) => {
       if (setup?.active) return visible ? undefined : setup.returnToWindow();
       if (startedAtLogin && !barReady) return;
-      // With a notch, the Dock opens Jiwa itself; the bar waits to be asked.
+      // With a notch, the Dock opens Friday itself; the bar waits to be asked.
       if (islandReady() && hub) return hub.show();
       open();
     });
@@ -4171,7 +4288,7 @@ else
       barReady = true;
       if (startedAtLogin && waylandOnly) return;
       if (!waylandOnly) {
-        hub = jiwa.start({
+        hub = friday.start({
           hidden: startedAtLogin,
           trayOnly: process.platform === "win32" && config.show === "bar",
           toggleBar: () => toggle(true),
@@ -4198,6 +4315,7 @@ else
               lastLaunch = undefined;
               studio.forget();
               memory.set(memory.persist);
+              personalization.clear();
               pendingPlan = null;
               journal.clear();
               layouts.recent = [];
@@ -4216,7 +4334,7 @@ else
             if (op === "chooseFile") {
               taskFiles.current = null;
               const selection = await dialog.showOpenDialog(win, {
-                title: "Choose a file for Jiwa",
+                title: "Choose a file for Friday",
                 properties: ["openFile"],
               });
               if (!selection.canceled && !busy && !voice)
@@ -4236,8 +4354,9 @@ else
           },
           island: () => !!island?.available,
           scan: () => updates.scan(),
+          checkOnFocus: () => updates.checkOnFocus(() => updates.scan(true)),
           install: (version) => updates.install(version),
-          daily: (enabled) => change("automaticUpdates", enabled),
+          daily: () => {},
           state: () => ({
             barVisible:
               !bar.isDestroyed() && (bar.isVisible() || !!visibility.parked),
@@ -4248,7 +4367,8 @@ else
             analyticsSupported: !linux,
             update: updates.status || { phase: "idle" },
             version: updates.current,
-            daily: config.automaticUpdates !== false,
+            daily: true,
+            mandatoryUpdate: true,
             packaged: app.isPackaged,
             configured: configured(),
             provider: configured() ? provider() : "local",
@@ -4273,7 +4393,7 @@ else
             rememberChats: memory.persist,
             canRemember: memory.available(),
             memoryCount: memory.recent().length,
-            shareDesktop: !!config.shareDesktop,
+            shareDesktop: config.shareDesktop !== false,
             startingMic: awaitingMic,
             liveReplies: config.liveReplies !== false,
             review: reviewMode(),
@@ -4355,7 +4475,7 @@ else
         return setup.open(config.setupStep || "welcome");
       if (process.argv.includes("--settings") && !waylandOnly)
         return choose("settings");
-      // With a notch Jiwa waits at the notch for double Space; the dashboard
+      // With a notch Friday waits at the notch for double Space; the dashboard
       // has opened, and the bar waits to be asked for.
       if (!islandReady()) visibility.showOnReady(show, voice);
     });

@@ -77,3 +77,19 @@ test("Windows marks navigation keys as extended so Shift survives Num Lock", () 
   for (const { vk, flags } of events())
     assert.ok(vk === 0 && (flags === 4 || flags === 6));
 });
+
+test("Windows typing sends VK_RETURN and VK_TAB for newlines and tabs", () => {
+  driver.type("a\r\nb\tc");
+  assert.deepEqual(events(), [
+    { vk: 0, flags: 4 },
+    { vk: 0, flags: 6 },
+    { vk: 13, flags: 0 },
+    { vk: 13, flags: 2 },
+    { vk: 0, flags: 4 },
+    { vk: 0, flags: 6 },
+    { vk: 9, flags: 0 },
+    { vk: 9, flags: 2 },
+    { vk: 0, flags: 4 },
+    { vk: 0, flags: 6 },
+  ]);
+});

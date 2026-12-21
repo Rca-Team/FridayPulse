@@ -1,10 +1,10 @@
 {
-  "name": "jiwa",
-  "productName": "Jiwa",
+  "name": "friday",
+  "productName": "Friday",
   "version": "0.9.0",
   "private": true,
-  "description": "Voice assistant for Windows and macOS in Hindi, English and Hinglish",
-  "author": "Aryabandhu and Yashu Developer",
+  "description": "Hands-free voice & screen assistant for Windows and macOS in Hindi, English and Hinglish",
+  "author": "Gaurav",
   "main": "app/main.js",
   "scripts": {
     "start": "node scripts/start.js",
@@ -12,7 +12,7 @@
     "pretest": "node scripts/reference-data.js",
     "precheck": "node scripts/reference-data.js",
     "test": "node --test",
-    "pack": "electron-builder --dir --config.appId=app.jiwa.desktop.dev --publish never",
+    "pack": "electron-builder --dir --config.appId=app.friday.desktop.dev --publish never",
     "dist": "electron-builder --publish never",
     "servers": "node scripts/whisper.js && node scripts/llama.js",
     "whisper": "node scripts/whisper.js",
@@ -35,10 +35,11 @@
     "assets": "node scripts/assets.js",
     "demo-previews": "node scripts/start.js scripts/demo-previews.js",
     "screenshots": "node scripts/start.js scripts/screenshots.js",
-    "costs": "node scripts/costs.js"
+    "costs": "node scripts/costs.js",
+    "release": "node scripts/release.js"
   },
   "build": {
-    "appId": "app.jiwa.desktop",
+    "appId": "app.friday.desktop",
     "files": [
       "app/**",
       "assets/**",
@@ -47,8 +48,8 @@
     "npmRebuild": false,
     "publish": {
       "provider": "github",
-      "owner": "AryaBandhu",
-      "repo": "jiwa",
+      "owner": "Rca-Team",
+      "repo": "FridayPulse",
       "releaseType": "release"
     },
     "mac": {
@@ -63,7 +64,7 @@
         "\\.(pak|bin|dat|car|asar|icns)$"
       ],
       "extendInfo": {
-        "NSMicrophoneUsageDescription": "Jiwa listens while voice control is active."
+        "NSMicrophoneUsageDescription": "Friday listens while voice control is active."
       },
       "files": [
         "app/**",
@@ -74,6 +75,7 @@
       ]
     },
     "win": {
+      "icon": "assets/icon.ico",
       "target": [
         "nsis",
         "zip"
@@ -114,7 +116,7 @@
         "assets/icon.png"
       ]
     },
-    "artifactName": "Jiwa-${version}-${os}-${arch}.${ext}",
+    "artifactName": "Friday-${version}-${os}-${arch}.${ext}",
     "extraResources": [
       "LICENSE"
     ],
@@ -126,11 +128,18 @@
       "oneClick": true,
       "perMachine": false,
       "packElevateHelper": false,
-      "artifactName": "Jiwa-${version}-win-${arch}-Setup.exe",
-      "shortcutName": "Jiwa",
-      "uninstallDisplayName": "Jiwa"
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "runAfterFinish": true,
+      "installerIcon": "assets/icon.ico",
+      "uninstallerIcon": "assets/icon.ico",
+      "installerHeaderIcon": "assets/icon.ico",
+      "include": "packaging/installer.nsh",
+      "artifactName": "Friday-${version}-win-${arch}-Setup.exe",
+      "shortcutName": "Friday",
+      "uninstallDisplayName": "Friday"
     },
-    "productName": "Jiwa"
+    "productName": "Friday"
   },
   "devDependencies": {
     "@electron/asar": "4.3.4",
@@ -151,11 +160,11 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/AryaBandhu/jiwa.git"
+    "url": "git+https://github.com/Rca-Team/FridayPulse.git"
   },
-  "homepage": "https://github.com/AryaBandhu/jiwa",
+  "homepage": "https://github.com/Rca-Team/FridayPulse",
   "bugs": {
-    "url": "https://github.com/AryaBandhu/jiwa/issues"
+    "url": "https://github.com/Rca-Team/FridayPulse/issues"
   },
   "engines": {
     "node": ">=22.13.0"

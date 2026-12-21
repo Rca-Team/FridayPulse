@@ -1,10 +1,142 @@
 /* The bar and the sheet that opens below it. See design/COMPONENTS.md. */
 #bar {
-  border-radius: var(--radius-sheet);
+  position: relative;
+  backdrop-filter: blur(42px) saturate(210%) brightness(1.06);
+  -webkit-font-smoothing: antialiased;
+  font-optical-sizing: auto;
+  border-radius: var(--radius-window);
   margin: 0 auto;
   overflow: hidden;
-  transition: width var(--motion-move) var(--ease-out);
+  box-shadow:
+    inset 0 1px 0 0 var(--color-outline),
+    inset 0 -1px 0 0 var(--color-line),
+    inset 0 0 0 1px var(--color-line),
+    0 14px 36px var(--color-shadow),
+    0 2px 10px var(--color-well);
+  transition:
+    width 420ms cubic-bezier(0.32, 0.72, 0, 1),
+    border-radius 340ms cubic-bezier(0.32, 0.72, 0, 1),
+    box-shadow 260ms var(--ease-out),
+    transform 260ms cubic-bezier(0.34, 1.38, 0.64, 1);
+  animation: barMaterialize 380ms cubic-bezier(0.34, 1.38, 0.64, 1) both;
+  will-change: width, transform, opacity, border-radius;
   width: 240px;
+}
+#bar:not(.open):not(.paged) {
+  border-radius: var(--radius-pill);
+}
+#bar::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.065;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+#bar::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(
+    115deg,
+    transparent 28%,
+    var(--color-fill) 46%,
+    var(--color-ice) 50%,
+    var(--color-fill) 54%,
+    transparent 72%
+  );
+  transform: translateX(-110%);
+  animation: glassSheen 1100ms cubic-bezier(0.22, 1, 0.36, 1) 120ms 1 both;
+}
+#bar.listening {
+  box-shadow:
+    inset 0 1px 0 0 var(--color-outline),
+    inset 0 0 0 1px var(--color-sky),
+    0 14px 38px var(--color-glow),
+    0 4px 16px var(--color-shadow);
+  animation: liquidListenPulse 2.4s ease-in-out infinite;
+}
+#bar.listening::after {
+  animation: glassSheen 2.4s ease-in-out infinite;
+}
+#bar button {
+  transition:
+    transform 160ms cubic-bezier(0.34, 1.4, 0.64, 1),
+    background-color 160ms ease,
+    opacity 160ms ease;
+}
+#bar button:hover:not(:disabled) {
+  transform: scale(1.06);
+}
+#bar button:active {
+  transform: scale(0.9);
+}
+@keyframes barMaterialize {
+  from {
+    opacity: 0;
+    filter: blur(5px);
+    transform: translateY(-10px) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+    transform: translateY(0) scale(1);
+  }
+}
+@keyframes glassSheen {
+  0% {
+    opacity: 0;
+    transform: translateX(-110%);
+  }
+  30% {
+    opacity: 0.22;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(120%);
+  }
+}
+@keyframes liquidListenPulse {
+  0%,
+  100% {
+    box-shadow:
+      inset 0 1px 0 0 var(--color-outline),
+      inset 0 0 0 1px var(--color-sky),
+      0 12px 34px var(--color-glow),
+      0 4px 14px var(--color-shadow);
+  }
+  50% {
+    box-shadow:
+      inset 0 1px 0 0 var(--color-outline),
+      inset 0 0 0 1px var(--color-ice),
+      0 16px 44px var(--color-glow),
+      0 4px 18px var(--color-shadow);
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  #bar {
+    backdrop-filter: none;
+  }
+  #bar::before,
+  #bar::after {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #bar,
+  #bar::after,
+  #bar.listening,
+  #bar button {
+    animation: none;
+    transition: none;
+  }
+  #bar button:hover:not(:disabled),
+  #bar button:active {
+    transform: none;
+  }
 }
 #command {
   align-items: center;
@@ -19,6 +151,10 @@
   flex: none;
   height: 28px;
   width: 28px;
+  transition: transform 240ms cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+#bar.listening #command img {
+  transform: scale(1.06);
 }
 #prompt {
   background: none;
@@ -62,6 +198,18 @@
   height: 9px;
   margin: 0 2px;
   width: 9px;
+  animation: recPulse 1.4s ease-in-out infinite;
+}
+@keyframes recPulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.82);
+  }
 }
 /* Always in the Tab order, but it takes no room until it’s needed. */
 #gear,
@@ -100,13 +248,18 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  border-radius: 12px;
+  border-radius: var(--radius-pill);
   padding: 4px 10px 4px 5px;
   font-size: 11px;
   line-height: 16px;
   color: var(--color-text-2);
   white-space: nowrap;
-  animation: barHint 2s ease both;
+  backdrop-filter: blur(28px) saturate(180%);
+  box-shadow:
+    inset 0 1px 0 0 var(--color-outline),
+    inset 0 0 0 1px var(--color-line),
+    0 8px 24px var(--color-shadow);
+  animation: barHint 2.2s cubic-bezier(0.34, 1.32, 0.64, 1) both;
 }
 #barHint kbd {
   font: inherit;
@@ -143,6 +296,26 @@
   overflow: auto;
   overscroll-behavior: contain;
   padding: 4px 16px 16px;
+  transform-origin: top center;
+  animation: sheetIn 340ms cubic-bezier(0.22, 1.24, 0.36, 1) both;
+}
+@keyframes sheetIn {
+  from {
+    opacity: 0;
+    filter: blur(4px);
+    transform: translateY(-8px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+    transform: translateY(0) scale(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #sheet,
+  #settings {
+    animation: none;
+  }
 }
 #settings {
   padding-bottom: 8px;

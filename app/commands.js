@@ -1,5 +1,5 @@
 const { quickCommand } = require("./languages");
-const { splitCommand } = require("./jiwa-commands");
+const { splitCommand } = require("./friday-commands");
 const { shortcut } = require("./shortcuts");
 const { tabCommand, validateTab } = require("./browser-tabs");
 const { windowsApps, isWindowsApp } = require("./windows-apps");
@@ -234,7 +234,7 @@ function windowsLaunch(text) {
   return text;
 }
 function local(input, language, platform = process.platform) {
-  input = require("./jiwa-commands").translateCommand(input, platform);
+  input = require("./friday-commands").translateCommand(input, platform);
   const typed = /^type ([\s\S]+)$/i.exec(input.trimStart());
   if (typed && typed[1].trim()) return { action: "type", text: typed[1] };
   const label = /^label ([\s\S]+)$/i.exec(input.trim());
@@ -351,7 +351,7 @@ function correctedLaunch(input, language, platform = process.platform) {
     : input;
 }
 function declinedAction(input) {
-  const words = spoken(input).replace(/^(?:jiwa|bhai|please)[, ]+/, "");
+  const words = spoken(input).replace(/^(?:friday|friday|bhai|please)[, ]+/, "");
   if (/^(?:type|likho|लिखो|write|dictate)\s/i.test(words)) return false;
   // Inspect the whole request before splitting. Quoted dictation is data.
   const clauses = words.split(
@@ -442,6 +442,7 @@ const actions = [
   "click",
   "double_click",
   "right_click",
+  "drag",
   "scroll",
   "press",
   "type",
@@ -458,7 +459,7 @@ const maxSteps = 8;
 const tool = {
   type: "function",
   name: "desktop",
-  description: `Perform 1–${maxSteps} ordered actions per call, including waits. All positions and dimensions use 0 to 1000 on each axis. Inspect the new screen before the next batch.`,
+  description: `Perform 1–${maxSteps} ordered actions per call, including waits. For drag, pass x, y (start) and toX, toY (destination). All positions and dimensions use 0 to 1000 on each axis. Inspect the new screen before the next batch.`,
   parameters: {
     type: "object",
     required: ["steps"],
@@ -474,6 +475,8 @@ const tool = {
             action: { type: "string", enum: actions },
             x: number,
             y: number,
+            toX: { ...number, description: "For drag: destination X (0 to 1000)." },
+            toY: { ...number, description: "For drag: destination Y (0 to 1000)." },
             w: number,
             h: number,
             text: {
@@ -501,7 +504,7 @@ const tool = {
               type: "string",
               enum: effects,
               description:
-                "What this step itself causes. pay: buys, books or orders. delete: removes anything. send: sends, posts, publishes or shares. move: moves or renames files. run: runs a command. agree: accepts terms, installs or grants access. Otherwise none. Jiwa handles any approval itself; never ask the user.",
+                "What this step itself causes. pay: buys, books or orders. delete: removes anything. send: sends, posts, publishes or shares. move: moves or renames files. run: runs a command. agree: accepts terms, installs or grants access. Otherwise none. Friday handles any approval itself; never ask the user.",
             },
           },
         },
@@ -592,6 +595,14 @@ function validate(steps) {
       y != null
     ) {
       if (![x, y].every((n) => Number.isFinite(n) && n >= 0 && n <= 1000))
+        throw Error("Invalid position");
+    }
+    if (a === "drag") {
+      if (
+        ![x, y, s.toX, s.toY].every(
+          (n) => Number.isFinite(n) && n >= 0 && n <= 1000,
+        )
+      )
         throw Error("Invalid position");
     }
     if (

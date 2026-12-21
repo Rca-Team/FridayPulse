@@ -53,7 +53,7 @@ function findUpdate(releases, current, platform, arch) {
       ],
     }[platform];
     if (!target) continue;
-    const prefix = "Jiwa-" + version + "-";
+    const prefix = "Friday-" + version + "-";
     const file = prefix + target[0];
     const manual =
       platform === "linux"
@@ -101,6 +101,7 @@ class Updates {
     arch = process.arch,
     progress = () => {},
     engine = () => require("electron-updater").autoUpdater,
+    mandatory = false,
   }) {
     Object.assign(this, {
       tr,
@@ -115,40 +116,59 @@ class Updates {
       arch,
       engine,
       progress,
+      mandatory,
     });
     this.current = app.getVersion();
+    this.required = false;
+    this.lastCheckedAt = 0;
   }
   // The dashboard passes its saved preference. Never poll development builds.
   schedule(choice, scan = () => this.check(false)) {
     clearTimeout(this.launchTimer);
     clearInterval(this.timer);
-    this.enabled = choice === true && this.app.isPackaged;
+    this.enabled = (this.mandatory || choice === true) && this.app.isPackaged;
     if (!this.enabled) return;
-    this.launchTimer = setTimeout(scan, 30000);
+    this.launchTimer = setTimeout(scan, this.mandatory ? 3000 : 30000);
     this.timer = setInterval(scan, day);
     this.launchTimer.unref();
     this.timer.unref();
   }
+  // Check promptly when the user returns to the app, throttled to once per minute.
+  checkOnFocus(scan = () => this.scan(true)) {
+    if (!this.enabled || this.checking || this.ready || this.required) return;
+    if (Date.now() - this.lastCheckedAt < 60 * 1000) return;
+    return scan();
+  }
   publish(phase, percent) {
-    this.status = { phase, version: this.offer?.version, percent };
+    this.status = {
+      phase,
+      version: this.offer?.version,
+      percent,
+      ...(this.required && { required: true }),
+    };
     this.changed?.();
   }
   async scan(silent = false) {
     if (this.checking || this.ready || (silent && !this.enabled)) return;
     this.checking = true;
+    this.lastCheckedAt = Date.now();
     if (!silent) this.publish("checking");
+    let autoInstallVersion = null;
     try {
       const candidate = await this.latest();
       if (silent && !this.enabled) return;
       this.offer = candidate;
-      if (!candidate) return this.publish("current");
-      this.publish(
+      if (!candidate) {
+        this.required = false;
+        return this.publish("current");
+      }
+      const canInstall =
         candidate.automatic &&
-          this.app.isPackaged &&
-          (this.platform !== "linux" || process.env.APPIMAGE)
-          ? "available"
-          : "manual",
-      );
+        this.app.isPackaged &&
+        (this.platform !== "linux" || process.env.APPIMAGE);
+      if (this.mandatory) this.required = true;
+      this.publish(canInstall ? "available" : "manual");
+      if (this.mandatory && canInstall) autoInstallVersion = candidate.version;
       if (silent && this.notified !== candidate.version) {
         this.notified = candidate.version;
         this.announce?.(candidate.version);
@@ -161,6 +181,7 @@ class Updates {
     } finally {
       this.checking = false;
     }
+    if (autoInstallVersion) await this.install(autoInstallVersion);
   }
   async install(version) {
     const target = this.offer;
@@ -175,7 +196,7 @@ class Updates {
         await this.download(target);
         this.ready = target;
       }
-      if (this.busy()) return this.publish("waiting");
+      if (this.busy() && !this.mandatory) return this.publish("waiting");
       this.publish("installing");
       this.beforeRestart();
       this.updater.quitAndInstall(true, true);
@@ -193,7 +214,7 @@ class Updates {
     const response = await this.request(catalog, {
       headers: {
         Accept: "application/vnd.github+json",
-        "User-Agent": "Jiwa-update-check",
+        "User-Agent": "Friday-update-check",
       },
       redirect: "error",
       signal: AbortSignal.timeout(12000),

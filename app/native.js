@@ -74,7 +74,7 @@ function quartz() {
   const idle = lib.func(
     "double CGEventSourceSecondsSinceLastEventType(int, uint32_t)",
   );
-  // State 1 is the keyboard itself, so keys Jiwa sends never count here.
+  // State 1 is the keyboard itself, so keys Friday sends never count here.
   const keyState = lib.func("bool CGEventSourceKeyState(int, uint16_t)");
   const buttonState = lib.func("bool CGEventSourceButtonState(int, uint32_t)");
   const pressCount = lib.func(
@@ -105,6 +105,15 @@ function quartz() {
           emit(e);
         }
     },
+    mouseDown(p, button = "left") {
+      const right = button === "right";
+      emit(mouse(null, right ? 3 : 1, p, +right));
+    },
+    mouseDrag: (p) => emit(mouse(null, 6, p, 0)),
+    mouseUp(p, button = "left") {
+      const right = button === "right";
+      emit(mouse(null, right ? 4 : 2, p, +right));
+    },
     scroll: (dy) => emit(wheel(null, 0, 1, "int", -dy)),
     key(code, down, mask) {
       const e = keyboard(null, code, down);
@@ -130,6 +139,7 @@ function windows() {
     "void mouse_event(uint32_t, uint32_t, uint32_t, uint32_t, uintptr_t)",
   );
   const send = lib.func("uint32_t SendInput(uint32_t, const void *, int)");
+  const mapKey = lib.func("uint32_t MapVirtualKeyW(uint32_t, uint32_t)");
   const active = lib.func("void *GetForegroundWindow()");
   const windowAt = lib.func("void *WindowFromPoint(int64_t)");
   const ancestor = lib.func("void *GetAncestor(void *, uint32_t)");
@@ -192,13 +202,14 @@ function windows() {
     () => (lastInput(info) ? (tick() - info.readUInt32LE(4)) >>> 0 : 0),
     () => (lastInput(info) ? info.readUInt32LE(4) : null),
   );
-  // Page Up through the arrows and Delete share scan codes with the keypad.
+  // Page Up through the arrows, Insert, Delete and Win keys are extended.
   // Without the extended flag, Num Lock makes Windows release Shift around them.
-  const extended = new Set([33, 34, 35, 36, 37, 38, 39, 40, 46]);
+  const extended = new Set([33, 34, 35, 36, 37, 38, 39, 40, 45, 46, 91, 92]);
   function key(code, down, unicode = false) {
     const b = Buffer.alloc(40);
     b.writeUInt32LE(1);
     b.writeUInt16LE(code, unicode ? 10 : 8);
+    if (!unicode) b.writeUInt16LE(mapKey(code, 0) & 0xff, 10);
     b.writeUInt32LE(
       (unicode ? 4 : extended.has(code) ? 1 : 0) | (down ? 0 : 2),
       12,
@@ -232,11 +243,30 @@ function windows() {
         }
       });
     },
+    mouseDown(_p, button = "left") {
+      held.pointerInput(() => {
+        mouse(button === "right" ? 8 : 2, 0, 0, 0, 0);
+      });
+    },
+    mouseDrag: (p) =>
+      held.pointerInput(() => {
+        if (!move(p.x, p.y)) throw Error("Windows could not move the pointer.");
+      }),
+    mouseUp(_p, button = "left") {
+      held.pointerInput(() => {
+        mouse((button === "right" ? 8 : 2) * 2, 0, 0, 0, 0);
+      });
+    },
     scroll: (dy) => held.pointerInput(() => mouse(2048, 0, 0, -dy >>> 0, 0)),
     key: (code, down) => key(code, down),
     type(value) {
-      for (let i = 0; i < value.length; i++)
-        for (const down of [true, false]) key(value.charCodeAt(i), down, true);
+      const normalized = value.replace(/\r\n/g, "\n");
+      for (let i = 0; i < normalized.length; i++) {
+        const ch = normalized[i];
+        const vk = ch === "\n" || ch === "\r" ? 13 : ch === "\t" ? 9 : 0;
+        for (const down of [true, false])
+          key(vk || normalized.charCodeAt(i), down, !vk);
+      }
     },
   };
 }
