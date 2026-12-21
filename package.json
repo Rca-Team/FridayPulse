@@ -1,7 +1,7 @@
 {
   "name": "friday",
   "productName": "Friday",
-  "version": "0.9.0",
+  "version": "0.9.1",
   "private": true,
   "description": "Hands-free voice & screen assistant for Windows and macOS in Hindi, English and Hinglish",
   "author": "Gaurav",

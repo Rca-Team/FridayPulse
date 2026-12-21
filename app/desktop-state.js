@@ -103,7 +103,11 @@ function windowsBackend(self) {
   const className = user.func("int GetClassNameW(void *, void *, int)");
   const show = user.func("int ShowWindowAsync(void *, int)");
   const raise = user.func("int SetForegroundWindow(void *)");
+  const bringToTop = user.func("int BringWindowToTop(void *)");
   const switchTo = user.func("void SwitchToThisWindow(void *, int)");
+  const threadId = user.func("uint32_t GetWindowThreadProcessId(void *, void *)");
+  const attach = user.func("int AttachThreadInput(uint32_t, uint32_t, int)");
+  const currentThread = koffi.load("kernel32.dll").func("uint32_t GetCurrentThreadId()");
   const cloaked = dwm.func(
     "int DwmGetWindowAttribute(void *, uint32_t, _Out_ uint32_t *, uint32_t)",
   );
@@ -183,7 +187,18 @@ function windowsBackend(self) {
     }
     if (!current || identify(h)?.id?.toLowerCase() !== win.app) return false;
     if (current !== previous && current !== win.id) return false;
-    if (current !== win.id && !raise(h)) switchTo(h, 1);
+    if (current !== win.id) {
+      const fg = foreground();
+      const fgThread = fg ? threadId(fg, null) : 0;
+      const myThread = currentThread();
+      const attached = fgThread && fgThread !== myThread ? attach(myThread, fgThread, 1) : 0;
+      try {
+        bringToTop(h);
+        if (!raise(h)) switchTo(h, 1);
+      } finally {
+        if (attached) attach(myThread, fgThread, 0);
+      }
+    }
     for (let i = 0; i < 12; i++) {
       await wait(60);
       const front = activeKey();
@@ -320,7 +335,21 @@ class Desktop {
     return findSite(await this.fresh(), url, this.platform);
   }
   async findWindow(words) {
-    return findWindow(await this.fresh(), words);
+    const list = await this.fresh();
+    const exact = findWindow(list, words);
+    if (exact) return exact;
+    const want = String(words || "").toLowerCase().trim();
+    if (!want) return null;
+    const matches = list.filter(
+      (w) =>
+        w.title.toLowerCase().includes(want) ||
+        w.name.toLowerCase().includes(want),
+    );
+    if (matches.length) {
+      // When switching to an app with multiple taskbar windows, prefer one not already in front.
+      return matches.find((w) => w.id !== list[0]?.id) || matches[0];
+    }
+    return findApp(list, want, this.platform);
   }
   async focus(win) {
     this.cache = null;

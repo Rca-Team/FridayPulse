@@ -175,3 +175,18 @@ test("focus is a step the model can send", () => {
   assert.equal(steps[0].text, "YouTube");
   assert.throws(() => validate([{ action: "focus", effect: "none" }]));
 });
+
+test("Desktop.findWindow resolves taskbar app aliases and multi-window apps", async () => {
+  const desktop = new Desktop({
+    platform: "win32",
+    backend: {
+      list: () => list,
+      focus: async () => true,
+    },
+  });
+  // Multiple Chrome windows: picks the background Chrome window to switch cleanly.
+  const switched = await desktop.findWindow("chrome");
+  assert.equal(switched.id, list[3].id);
+  // Resolves by app alias when exact window title differs.
+  assert.equal((await desktop.findWindow("notepad")).id, list[1].id);
+});

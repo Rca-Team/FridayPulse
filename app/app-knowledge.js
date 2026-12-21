@@ -11,8 +11,8 @@ const PLAYBOOKS = [
   },
   {
     id: "windows_settings",
-    match: /\b(?:settings|windows|control panel|wifi|wi-fi|bluetooth|display|sound|audio|update|microphone|privacy|clipboard|snip|virtual desktop|task manager|device manager)\b/i,
-    hint: "Windows Settings & Hidden System playbook: meta+i opens Settings; use Settings search box or meta+r with ms-settings: URIs (ms-settings:windowsupdate, ms-settings:network-wifi, ms-settings:bluetooth, ms-settings:display, ms-settings:sound, ms-settings:appsfeatures, ms-settings:privacy-microphone, ms-settings:personalization, ms-settings:batterysaver). Hidden shortcuts: meta+v Clipboard History, meta+shift+s Snipping Tool, meta+x Power User Menu (Device Manager, Disk Management, Event Viewer, Terminal), meta+tab Task View, ctrl+meta+d New Virtual Desktop, ctrl+meta+left/right Switch Desktop, ctrl+shift+escape Task Manager, meta+. Emoji Picker, meta+d Show Desktop.",
+    match: /\b(?:settings|windows|control panel|taskbar|switch|wifi|wi-fi|bluetooth|display|sound|audio|update|microphone|privacy|clipboard|snip|virtual desktop|task manager|device manager)\b/i,
+    hint: "Windows Settings, Taskbar & System playbook: To switch to any open/minimized taskbar app (Chrome, WhatsApp, Antigravity, Terminal, Explorer, Edge), check 'Open windows, front first' and call focus (with the app/window name) or click its icon directly on the bottom Windows taskbar. meta+i opens Settings; use Settings search box or meta+r with ms-settings: URIs (ms-settings:windowsupdate, ms-settings:network-wifi, ms-settings:bluetooth, ms-settings:display, ms-settings:sound, ms-settings:appsfeatures, ms-settings:privacy-microphone, ms-settings:personalization, ms-settings:batterysaver). Hidden shortcuts: meta+v Clipboard History, meta+shift+s Snipping Tool, meta+x Power User Menu, meta+tab Task View, ctrl+meta+d New Virtual Desktop, ctrl+meta+left/right Switch Desktop, ctrl+shift+escape Task Manager, meta+. Emoji Picker, meta+d Show Desktop.",
   },
   {
     id: "vscode_cursor",
@@ -57,7 +57,7 @@ const PLAYBOOKS = [
 ];
 
 const LAPTOP_APPS_SUMMARY =
-  "Laptop ecosystem: Antigravity IDE, Google Chrome, Edge, Brave, Cursor, Claude, GitHub Desktop, OBS Studio, Clipchamp, 7-Zip, Focus To-Do, OneNote, Phone Link, Quick Share, Lenovo Vantage, Epson L5190 (wireless), PowerShell, Git Bash, Python, Arduino IDE.";
+  "Laptop ecosystem & Taskbar: Check 'Open windows, front first' for active/minimized taskbar apps and use focus (or click the bottom taskbar icon) to switch. Installed apps: Antigravity IDE, Google Chrome, Edge, Brave, Cursor, Claude, WhatsApp, GitHub Desktop, OBS Studio, Clipchamp, 7-Zip, Focus To-Do, OneNote, Phone Link, Quick Share, Lenovo Vantage, Epson L5190 (wireless), PowerShell, Git Bash, Python, Arduino IDE.";
 
 /**
  * Return tailored execution playbooks for the active app or user request.
