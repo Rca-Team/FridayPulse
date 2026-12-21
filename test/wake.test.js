@@ -52,3 +52,15 @@ test("Hi Friday, Hello Friday and Friday alone wake Friday too", () => {
   assert.equal(listener.hear("Friday", 0), "wake");
   assert.equal(listener.hear("hello friday open notepad", 1), "open notepad");
 });
+
+test("Friday followed by any free-form command executes in one breath like Hey Google", () => {
+  const s = new Listener();
+  assert.equal(
+    s.hear("Friday open Chrome and search weather", 10, true),
+    "open chrome and search weather",
+  );
+  assert.equal(
+    s.hear("Hey Friday WhatsApp pe Gaurav ko message bhejo", 20),
+    "whatsapp pe gaurav ko message bhejo",
+  );
+});

@@ -220,8 +220,12 @@ function start(adapter) {
             await web(cmd);
             return;
           }
-          if (w.isFocused()) w.minimize();
-          await new Promise((r) => setTimeout(r, 400));
+          if (w.isFocused()) {
+            w.minimize();
+            await new Promise((r) => setTimeout(r, 200));
+          } else {
+            await new Promise((r) => setTimeout(r, 40));
+          }
           if (
             token !== generation ||
             w.isDestroyed() ||

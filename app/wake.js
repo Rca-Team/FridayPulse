@@ -18,7 +18,16 @@ class Listener {
       this.until = 0;
       return command;
     }
-    if (!command && (!prefix || s)) return;
+    const negated = /^(?:don't|do not|dont|mat|not|never|no)\b/i.test(s);
+    if (negated) return;
+    if (!command) {
+      if (!prefix) return;
+      if (s && s.split(" ").length >= 2) {
+        this.until = now + 30000;
+        return s;
+      }
+      if (s) return;
+    }
     this.until = now + 30000;
     return command || "wake";
   }

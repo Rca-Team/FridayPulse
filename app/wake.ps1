@@ -16,6 +16,12 @@ $grammar=[System.Speech.Recognition.GrammarBuilder]::new()
 $grammar.Culture=$culture
 $grammar.Append([System.Speech.Recognition.Choices]::new($phrases.ToArray()))
 $engine.LoadGrammar([System.Speech.Recognition.Grammar]::new($grammar))
+# Also allow "Friday <free-form command>" in one breath, like "Hey Google ...".
+$freeGrammar=[System.Speech.Recognition.GrammarBuilder]::new()
+$freeGrammar.Culture=$culture
+$freeGrammar.Append([System.Speech.Recognition.Choices]::new($spec.wake))
+$freeGrammar.AppendDictation()
+$engine.LoadGrammar([System.Speech.Recognition.Grammar]::new($freeGrammar))
 try {
  if($TestAudio){
    $voice=[System.Speech.Synthesis.SpeechSynthesizer]::new()
