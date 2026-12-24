@@ -463,10 +463,12 @@ pilot.watch(paint);
 $("chatAudio").onchange = async () => {
   if (!(await action("chatAudio", $("chatAudio").checked)))
     await action("state");
+
 };
 $("routine").onchange = async () => {
   await action("routine", $("routine").checked);
   await action("state");
+
 };
 for (const id of ["chooseFile", "showFile", "forgetFile"])
   $(id).onclick = () => action(id);
@@ -475,6 +477,7 @@ $("analytics").onchange = async () => {
   box.disabled = true;
   try {
     if (!(await action("analytics", box.checked))) await action("state");
+
   } finally {
     box.checked = !!current.analyticsEnabled;
     box.disabled = false;
@@ -742,3 +745,214 @@ function paintTasks(data) {
   }
 }
 action("state");
+
+// OsmoDive Live Split-Pane Composer & Divided Tasks Controller
+(() => {
+  const dive = window.OsmoDive;
+  const input = $("diveInput");
+  const board = $("diveBoard");
+  if (!dive || !input || !board) return;
+
+  const intentEl = $("diveIntent");
+  const pauseEl = $("divePause");
+  const earlyEl = $("diveEarly");
+  const summaryEl = $("diveSummary");
+  const statsEl = $("diveStats");
+  const instantEl = $("diveInstant");
+  const parallelEl = $("diveParallel");
+  const asksEl = $("diveAsks");
+  const applyBtn = $("diveApply");
+  const clearBtn = $("diveClear");
+
+  const PRESETS = [
+    "Open Chrome, search YouTube for jazz, then open Notepad",
+    "Check email and also open Calculator",
+    "Open Google, new tab in Chrome, also scroll down a lot",
+  ];
+
+  let tracker = new dive.Clauses.Tracker();
+  let currentPlan = null;
+  let activeRunner = null;
+  let pauseTimer = null;
+
+  function setPill(el, text, cls = "") {
+    if (!el) return;
+    el.textContent = text;
+    el.className = "divePill" + (cls ? " " + cls : "");
+  }
+
+  function renderPlan(plan) {
+    currentPlan = plan;
+    const labelMap = {
+      ignore: ["Ready", "subtle"],
+      stop: ["Stop", "danger"],
+      off: ["Hands-free off", "warn"],
+      request: [plan.correction ? "Correction" : "Request", plan.correction ? "warn" : "good"],
+    };
+    const [intentText, intentCls] = labelMap[plan.intent] || ["Ready", "subtle"];
+    setPill(intentEl, intentText, intentCls);
+    setPill(pauseEl, `Pause ${plan.pauseSec.toFixed(1)}s`, "subtle");
+
+    const leads = plan.text ? dive.Live.opens(plan.text) : [];
+    if (leads.length && leads[0].closed) {
+      earlyEl.hidden = false;
+      earlyEl.textContent = `Early open ready: ${leads.map((l) => l.name).join(" → ")}`;
+    } else if (leads.length) {
+      earlyEl.hidden = false;
+      earlyEl.textContent = `Lead detected: open ${leads[0].name}`;
+    } else {
+      earlyEl.hidden = true;
+    }
+
+    const laneCount = plan.lanes.length;
+    summaryEl.textContent = plan.totalTasks
+      ? `${plan.totalTasks} ${plan.totalTasks === 1 ? "task" : "tasks"} · ${laneCount} ${laneCount === 1 ? "lane" : "lanes"}`
+      : "0 tasks";
+    statsEl.textContent = plan.totalTasks
+      ? `${plan.localCount} local · ${plan.aiCount} AI${plan.riskyCount ? ` · ${plan.riskyCount} risky` : ""}`
+      : "No tasks";
+
+    board.replaceChildren();
+    if (!plan.lanes.length) {
+      const empty = node(board, "div", "", "diveEmpty");
+      node(empty, "span", "Type on the left to split commands into parallel tasks live, or try:");
+      for (const sample of PRESETS) {
+        const b = node(empty, "button", sample, "divePreset");
+        b.type = "button";
+        b.onclick = () => {
+          input.value = sample;
+          tracker = new dive.Clauses.Tracker();
+          update(true);
+          input.focus();
+        };
+      }
+      return;
+    }
+
+    for (const lane of plan.lanes) {
+      const card = node(board, "div", "", "diveLane");
+      const head = node(card, "div", "", "diveLaneHead");
+      node(
+        head,
+        "span",
+        lane.parallel ? `Lane ${lane.lane + 1} · Parallel` : "Lane 1 · Sequential",
+      );
+      node(head, "span", `${lane.items.length} step${lane.items.length === 1 ? "" : "s"}`);
+
+      for (const item of lane.items) {
+        const row = node(card, "div", "", "diveTaskRow");
+        node(row, "i", "", `diveDot ${item.status}`);
+        const body = node(row, "div", "", "diveTaskBody");
+        node(body, "div", item.text, "diveTaskText");
+
+        const meta = node(body, "div", "", "diveTaskMeta");
+        node(meta, "span", item.joiner, "divePill subtle");
+        node(
+          meta,
+          "span",
+          item.route === "local" ? "⚡ Zero-AI" : "AI Plan",
+          item.route === "local" ? "divePill good" : "divePill",
+        );
+        if (item.safety.verdict === "confirm") {
+          node(meta, "span", "Ask first", "divePill warn");
+        } else if (item.safety.verdict === "deny") {
+          node(meta, "span", "Blocked", "divePill danger");
+        }
+        if (item.stepSummary) {
+          node(meta, "span", item.stepSummary, "diveStepPreview");
+        }
+        if (item.note) {
+          node(meta, "span", item.note, "diveStepPreview");
+        }
+
+        const runOne = node(row, "button", item.status === "running" ? "…" : "Run", "diveRunOne");
+        runOne.type = "button";
+        runOne.disabled = item.safety.verdict === "deny" || item.status === "running";
+        runOne.onclick = () => executeItem(item);
+      }
+    }
+  }
+
+  async function executeItem(item) {
+    if (!item || item.safety.verdict === "deny") {
+      toast(item?.safety?.reason || "Blocked by safety check.");
+      return { ok: false, note: "Blocked" };
+    }
+    if (item.match && item.match.kind === "stop") {
+      await action("stop");
+      return { ok: true, note: "Stopped" };
+    }
+    const ok = await action("send", item.text);
+    return ok ? { ok: true, note: "Sent" } : { ok: false, note: "Waiting" };
+  }
+
+  function update(paused = false) {
+    const plan = dive.TaskQueue.analyze(input.value, {
+      asks: asksEl.checked,
+      simultaneous: parallelEl.checked,
+      paused,
+    });
+    renderPlan(plan);
+
+    if (instantEl.checked && !paused && plan.intent === "request") {
+      const ready = tracker.feed(input.value, false);
+      for (const c of ready) {
+        const router = new dive.Router.DiveRouter();
+        const m = router.match(c.text);
+        const safety = dive.Safety.assessClause(c.text);
+        if (m && m.steps.every((s) => !dive.Clauses.waits(s, safety.verdict))) {
+          tracker.start(c);
+          toast(`Instant: ${c.text}`);
+        }
+      }
+    }
+  }
+
+  input.addEventListener("input", () => {
+    clearTimeout(pauseTimer);
+    update(false);
+    const ms = Math.round(dive.OpenTalk.pauseAfter(input.value) * 1000);
+    pauseTimer = setTimeout(() => update(true), ms);
+  });
+
+  input.addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+      e.preventDefault();
+      applyBtn.click();
+    }
+  });
+
+  parallelEl.addEventListener("change", () => update(true));
+  asksEl.addEventListener("change", () => update(true));
+
+  clearBtn.addEventListener("click", () => {
+    input.value = "";
+    tracker = new dive.Clauses.Tracker();
+    if (activeRunner) activeRunner.stopAll();
+    update(true);
+    input.focus();
+  });
+
+  applyBtn.addEventListener("click", async () => {
+    if (!input.value.trim()) return;
+    update(true);
+    if (!currentPlan || !currentPlan.lanes.length) return;
+    if (currentPlan.intent === "stop") {
+      await action("stop");
+      return;
+    }
+    applyBtn.disabled = true;
+    activeRunner = new dive.TaskQueue.LaneRunner(
+      (item) => executeItem(item),
+      () => renderPlan(currentPlan),
+    );
+    try {
+      await activeRunner.runPlan(currentPlan);
+    } finally {
+      applyBtn.disabled = false;
+      activeRunner = null;
+    }
+  });
+
+  update(true);
+})();

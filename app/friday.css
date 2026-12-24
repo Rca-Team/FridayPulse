@@ -966,3 +966,254 @@ label {
     transform: none;
   }
 }
+
+/* OsmoDive Split-Pane Composer & Divided Tasks Board */
+.diveSplit {
+  display: grid;
+  grid-template-columns: minmax(260px, 1fr) minmax(280px, 1.15fr);
+  gap: 14px;
+  width: min(100%, 920px);
+  margin: 22px auto 12px;
+  align-items: stretch;
+}
+.divePane {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 16px;
+  background: var(--glass-card);
+  border: 1px solid var(--glass-edge);
+  backdrop-filter: blur(18px) saturate(160%);
+  box-shadow: 0 8px 24px var(--shadow);
+  text-align: left;
+}
+.diveHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.diveHead strong {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+.diveHead small {
+  display: block;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.divePills {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.divePill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 600;
+  background: var(--accent-soft);
+  color: var(--accent);
+  white-space: nowrap;
+}
+.divePill.subtle {
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+  color: var(--muted);
+}
+.divePill.warn {
+  background: color-mix(in srgb, #f59e0b 18%, transparent);
+  color: #f59e0b;
+}
+.divePill.danger {
+  background: color-mix(in srgb, #ef4444 18%, transparent);
+  color: #ef4444;
+}
+.divePill.good {
+  background: color-mix(in srgb, var(--good) 18%, transparent);
+  color: var(--good);
+}
+#diveInput {
+  width: 100%;
+  min-height: 98px;
+  resize: vertical;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--ink);
+  font: 13.5px/1.45 inherit;
+  outline: none;
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+#diveInput:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.diveEarly {
+  font-size: 11.5px;
+  padding: 5px 9px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 500;
+}
+.diveControls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.diveToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.diveToggle input {
+  margin: 0;
+  accent-color: var(--accent);
+}
+.diveToggle em {
+  font-style: normal;
+  font-size: 9.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.diveActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: auto;
+}
+.diveSummary {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.diveBoard {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 150px;
+  max-height: 260px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+.diveLane {
+  border-radius: 11px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.diveLaneHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+.diveTaskRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 7px 8px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--ink) 3.5%, transparent);
+  transition: background-color 140ms ease;
+}
+.diveTaskRow:hover {
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+.diveDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-top: 5px;
+  flex-shrink: 0;
+  background: var(--muted);
+}
+.diveDot.ready { background: var(--accent); }
+.diveDot.running { background: #3b82f6; animation: divePulse 1s infinite ease-in-out; }
+.diveDot.waiting { background: #f59e0b; }
+.diveDot.done { background: var(--good); }
+.diveDot.blocked, .diveDot.error, .diveDot.stopped { background: #ef4444; }
+.diveDot.correction { background: #a855f7; }
+@keyframes divePulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.35); opacity: 0.65; }
+}
+.diveTaskBody {
+  flex: 1;
+  min-width: 0;
+}
+.diveTaskText {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--ink);
+  word-break: break-word;
+}
+.diveTaskMeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+  align-items: center;
+}
+.diveStepPreview {
+  font-size: 11px;
+  color: var(--muted);
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+.diveRunOne {
+  padding: 3px 8px;
+  font-size: 11px;
+  border-radius: 7px;
+  flex-shrink: 0;
+}
+.diveEmpty {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 2px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.divePreset {
+  text-align: left;
+  padding: 7px 10px;
+  font-size: 12px;
+  border-radius: 9px;
+  background: var(--bg);
+  color: var(--ink);
+  border: 1px dashed var(--line);
+}
+.divePreset:hover {
+  border-style: solid;
+  border-color: var(--accent);
+}
+@media (max-width: 820px) {
+  .diveSplit {
+    grid-template-columns: 1fr;
+  }
+}
