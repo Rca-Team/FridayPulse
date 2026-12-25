@@ -774,6 +774,72 @@ action("state");
   let currentPlan = null;
   let activeRunner = null;
   let pauseTimer = null;
+  let dispatchTail = Promise.resolve();
+  const instantStarted = new Set();
+
+  function busySend(result) {
+    return (
+      typeof result === "string" &&
+      /^(Stop|Finish) the current task first\.$/i.test(result)
+    );
+  }
+
+  function enqueueDispatch(work) {
+    const run = dispatchTail.then(work, work);
+    dispatchTail = run.then(
+      () => {},
+      () => {},
+    );
+    return run;
+  }
+
+  async function sendTask(text) {
+    const deadline = Date.now() + 120000;
+    while (Date.now() < deadline) {
+      try {
+        const d = await pilot.send("send", text);
+        if (busySend(d)) {
+          await new Promise((r) => setTimeout(r, 80));
+          continue;
+        }
+        if (typeof d === "string") {
+          toast(d);
+          return false;
+        }
+        if (d) paint(d);
+        return true;
+      } catch {
+        toast("Could not complete that action. Check Settings.");
+        return false;
+      }
+    }
+    toast("Stop the current task first.");
+    return false;
+  }
+
+  function planItemForClause(plan, clause) {
+    if (!plan || !clause) return null;
+    for (const lane of plan.lanes) {
+      const item = lane.items.find((entry) => entry.key === clause.key);
+      if (item) return item;
+    }
+    return null;
+  }
+
+  function remainingPlan(plan) {
+    if (!plan) return plan;
+    const lanes = plan.lanes
+      .map((lane) => ({
+        ...lane,
+        items: lane.items.filter((item) => !instantStarted.has(item.key)),
+      }))
+      .filter((lane) => lane.items.length);
+    return {
+      ...plan,
+      lanes,
+      totalTasks: lanes.reduce((n, lane) => n + lane.items.length, 0),
+    };
+  }
 
   function setPill(el, text, cls = "") {
     if (!el) return;
@@ -822,6 +888,7 @@ action("state");
         b.onclick = () => {
           input.value = sample;
           tracker = new dive.Clauses.Tracker();
+          instantStarted.clear();
           update(true);
           input.focus();
         };
@@ -878,12 +945,25 @@ action("state");
       toast(item?.safety?.reason || "Blocked by safety check.");
       return { ok: false, note: "Blocked" };
     }
-    if (item.match && item.match.kind === "stop") {
-      await action("stop");
-      return { ok: true, note: "Stopped" };
-    }
-    const ok = await action("send", item.text);
-    return ok ? { ok: true, note: "Sent" } : { ok: false, note: "Waiting" };
+    return enqueueDispatch(async () => {
+      if (item.safety.verdict === "confirm") {
+        const reason =
+          item.safety.reason ||
+          `This may be risky: ${item.text}. Run it anyway?`;
+        const approved =
+          typeof window.confirm === "function" ? window.confirm(reason) : false;
+        if (!approved) {
+          toast("Cancelled");
+          return { ok: false, note: "Cancelled" };
+        }
+      }
+      if (item.match && item.match.kind === "stop") {
+        await action("stop");
+        return { ok: true, note: "Stopped" };
+      }
+      const ok = await sendTask(item.text);
+      return ok ? { ok: true, note: "Sent" } : { ok: false, note: "Waiting" };
+    });
   }
 
   function update(paused = false) {
@@ -897,12 +977,23 @@ action("state");
     if (instantEl.checked && !paused && plan.intent === "request") {
       const ready = tracker.feed(input.value, false);
       for (const c of ready) {
+        const item = planItemForClause(plan, c);
         const router = new dive.Router.DiveRouter();
-        const m = router.match(c.text);
-        const safety = dive.Safety.assessClause(c.text);
-        if (m && m.steps.every((s) => !dive.Clauses.waits(s, safety.verdict))) {
+        const m = (item && item.match) || router.match(c.text);
+        const verdict = item?.safety?.verdict || dive.Safety.assessClause(c.text).verdict;
+        if (
+          item &&
+          item.safety.verdict === "allow" &&
+          m &&
+          m.kind === "steps" &&
+          m.steps.every((s) => !dive.Clauses.waits(s, verdict))
+        ) {
           tracker.start(c);
+          instantStarted.add(c.key);
           toast(`Instant: ${c.text}`);
+          void executeItem(item).then((res) => {
+            if (!res?.ok) instantStarted.delete(c.key);
+          });
         }
       }
     }
@@ -910,6 +1001,10 @@ action("state");
 
   input.addEventListener("input", () => {
     clearTimeout(pauseTimer);
+    if (!input.value.trim()) {
+      tracker = new dive.Clauses.Tracker();
+      instantStarted.clear();
+    }
     update(false);
     const ms = Math.round(dive.OpenTalk.pauseAfter(input.value) * 1000);
     pauseTimer = setTimeout(() => update(true), ms);
@@ -928,6 +1023,7 @@ action("state");
   clearBtn.addEventListener("click", () => {
     input.value = "";
     tracker = new dive.Clauses.Tracker();
+    instantStarted.clear();
     if (activeRunner) activeRunner.stopAll();
     update(true);
     input.focus();
@@ -942,12 +1038,17 @@ action("state");
       return;
     }
     applyBtn.disabled = true;
+    const plan = remainingPlan(currentPlan);
+    if (!plan.lanes.length) {
+      applyBtn.disabled = false;
+      return;
+    }
     activeRunner = new dive.TaskQueue.LaneRunner(
       (item) => executeItem(item),
       () => renderPlan(currentPlan),
     );
     try {
-      await activeRunner.runPlan(currentPlan);
+      await activeRunner.runPlan(plan);
     } finally {
       applyBtn.disabled = false;
       activeRunner = null;

@@ -280,6 +280,7 @@ function start(adapter) {
   let generation = 0,
     lab,
     openingPage = false,
+    submitting = false,
     dictation,
     fade,
     speaker;
@@ -685,7 +686,14 @@ function start(adapter) {
       adapter.queueFollowUp(data)
     )
       return;
-    if (openingPage || lab || dictation || pending || adapter.state().active)
+    if (
+      openingPage ||
+      lab ||
+      dictation ||
+      pending ||
+      submitting ||
+      adapter.state().active
+    )
       return "Stop the current task first.";
     if (op === "bar") {
       adapter.toggleBar();
@@ -730,25 +738,32 @@ function start(adapter) {
     }
     if (!["voice", "ai", "main", "ask", "send", "key", "server"].includes(op))
       return;
-    const id = ++generation;
-    const text = op === "send" && typeof data === "string" ? data.trim() : "";
-    if (op === "send" && (!text || text.length > 5000))
-      return "Use a command up to 5,000 characters.";
-    if (op === "send" && (await web(text))) return;
-    if (["main", "ai", "ask", "key", "server"].includes(op)) {
-      await adapter.panel(op);
-      return;
+    // Hold the single-task gate across the 360ms minimize delay so a second
+    // send cannot bump generation and silently drop the command already waiting.
+    submitting = true;
+    try {
+      const id = ++generation;
+      const text = op === "send" && typeof data === "string" ? data.trim() : "";
+      if (op === "send" && (!text || text.length > 5000))
+        return "Use a command up to 5,000 characters.";
+      if (op === "send" && (await web(text))) return;
+      if (["main", "ai", "ask", "key", "server"].includes(op)) {
+        await adapter.panel(op);
+        return;
+      }
+      notify("route", op === "voice" ? "Voice requested" : "Command submitted");
+      // Keep foreground permission until Windows has activated the chosen app.
+      // Minimizing first can hand the keyboard to an unrelated window.
+      if (op === "send" && adapter.directOpen(text)) {
+        await adapter.dispatch(op, text);
+        return;
+      }
+      w.minimize();
+      await new Promise((r) => setTimeout(r, 360));
+      if (id === generation && !w.isDestroyed()) await adapter.dispatch(op, text);
+    } finally {
+      submitting = false;
     }
-    notify("route", op === "voice" ? "Voice requested" : "Command submitted");
-    // Keep foreground permission until Windows has activated the chosen app.
-    // Minimizing first can hand the keyboard to an unrelated window.
-    if (op === "send" && adapter.directOpen(text)) {
-      await adapter.dispatch(op, text);
-      return;
-    }
-    w.minimize();
-    await new Promise((r) => setTimeout(r, 360));
-    if (id === generation && !w.isDestroyed()) await adapter.dispatch(op, text);
   });
   let quitting = false;
   app.on("before-quit", () => {
