@@ -925,7 +925,13 @@ action("state");
   parallelEl.addEventListener("change", () => update(true));
   asksEl.addEventListener("change", () => update(true));
 
+  function reportPlan(status) {
+    const lane_count = currentPlan?.lanes?.length || 0;
+    action("osmodivePlan", { lane_count, status });
+  }
+
   clearBtn.addEventListener("click", () => {
+    if (currentPlan?.lanes?.length) reportPlan("rejected");
     input.value = "";
     tracker = new dive.Clauses.Tracker();
     if (activeRunner) activeRunner.stopAll();
@@ -948,6 +954,12 @@ action("state");
     );
     try {
       await activeRunner.runPlan(currentPlan);
+      const failed = currentPlan.lanes.some((lane) =>
+        lane.items.some((item) => item.status === "error" || item.status === "failed"),
+      );
+      reportPlan(failed ? "failed" : "confirmed");
+    } catch {
+      reportPlan("failed");
     } finally {
       applyBtn.disabled = false;
       activeRunner = null;

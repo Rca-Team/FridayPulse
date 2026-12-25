@@ -8,7 +8,7 @@ If you find a security issue, please **do not open a public issue**. Send us a d
 
 ## How Friday protects you
 
-Usage analytics requires opt-in under Activity. The Google tag runs in a separate sandboxed session without a preload, Node access, device permissions or access to the dashboard. The main process sends only predefined event names and parameters. The public GA4 measurement ID is not a credential. No Measurement Protocol secret is shipped.
+Usage analytics requires opt-in under Activity. The main process sends only predefined event names and allowlisted parameters over HTTPS to the configured PostHog capture host. Redirects, cookies and credentials are refused. If `FRIDAY_POSTHOG_KEY` / `POSTHOG_API_KEY` is unset, analytics does not send network requests. The PostHog project API key is a public client token, not a personal secret, and no Measurement Protocol secret is shipped.
 
 - API keys are encrypted with your operating system's secure storage and never stored in this repository.
 - Screen images and voice go only to the AI provider you choose, and only while a session is running.
