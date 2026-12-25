@@ -660,6 +660,31 @@ const metrics = require("./analytics").analytics({
         require("electron").powerMonitor.getSystemIdleTime() < 60)
     ),
 });
+let commandClock = 0,
+  commandRoute = "other";
+function noteCommand(provider) {
+  commandClock = Date.now();
+  commandRoute = provider;
+  metrics.send("command_started", provider);
+}
+function noteCommandResult(outcome) {
+  if (!commandClock) return;
+  const latency_ms = Date.now() - commandClock;
+  commandClock = 0;
+  metrics.send("command_result", {
+    outcome,
+    provider: commandRoute,
+    latency_ms,
+  });
+}
+function cancelledCommand(message) {
+  return (
+    !message ||
+    /^(?:Cancelled|Action cancelled|Save cancelled|File selection cancelled|Paused ·)/.test(
+      message,
+    )
+  );
+}
 const updates = new Updates({
   tr,
   app,
@@ -693,7 +718,11 @@ const updates = new Updates({
 });
 let updateProgress = "";
 updates.changed = () => hub?.notify("updates");
-updates.downloaded = () => metrics.send("update_downloaded");
+updates.downloaded = () => {
+  metrics.send("update_downloaded");
+  metrics.send("auto_update_health", { stage: "downloaded" });
+};
+updates.health = (stage) => metrics.send("auto_update_health", { stage });
 updates.announce = (version) => {
   if (!Notification.isSupported()) return;
   const notice = new Notification({
@@ -1267,6 +1296,7 @@ function cancel() {
   epoch++;
   ui("cancel");
   if (!numbers.active) clearOverlay();
+  noteCommandResult("cancelled");
 }
 function stop(message = "") {
   lastLaunch = undefined;
@@ -1277,6 +1307,7 @@ function stop(message = "") {
   shortcuts.reset();
   clearTimeout(idleTimer);
   clearTimeout(escapeTimer);
+  noteCommandResult(cancelledCommand(message) ? "cancelled" : "error");
   cancel();
   live?.close();
   live = null;
@@ -1306,6 +1337,7 @@ function listeningTip() {
     : tr("Opensky · Listening");
 }
 function finish(message, kind = "done") {
+  noteCommandResult("ok");
   // Hands-free: the model already heard that nothing changed and answered.
   if (planProgress?.stopped && /^Stopped at/.test(message)) kind = "note";
   else if (
@@ -3790,8 +3822,7 @@ async function run(input, after) {
   else cancel();
   memoryInput = request = input;
   if (desktopIntent?.kind !== "resume") pendingPlan = null;
-  metrics.send(
-    "command_started",
+  noteCommand(
     desktopIntent || saved || step || printIntent || !configured()
       ? "local"
       : provider(),
@@ -4347,7 +4378,18 @@ else
             write({ ...config, liveReplies: enabled });
             if (!enabled) ui("silence");
           },
-          webCommand: () => metrics.send("command_started", "local"),
+          webCommand: () => noteCommand("local"),
+          commandResult: (outcome) =>
+            noteCommandResult(
+              outcome === "ok" || outcome === "cancelled" ? outcome : "error",
+            ),
+          wakeQuality: (outcome) =>
+            metrics.send("voice_wake_quality", { outcome }),
+          osmodivePlan: (data) =>
+            metrics.send("osmodive_plan_outcome", {
+              lane_count: data?.lane_count,
+              status: data?.status,
+            }),
           stop: () => {
             studio.interrupt();
             stop();

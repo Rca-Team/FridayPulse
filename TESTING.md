@@ -34,7 +34,7 @@ node scripts/start.js scripts/check-gemini-pause.js --editor
 node scripts/start.js scripts/check-window-tasks.js
 node scripts/start.js scripts/check-update-ui.js
 node scripts/start.js scripts/check-chatgpt-mic.js
-node scripts/start.js scripts/check-analytics.js
+node scripts/check-analytics.js
 node scripts/start.js scripts/check-layout.js
 node scripts/start.js scripts/check-tasks.js
 node scripts/start.js scripts/check-window-lifecycle.js --bar-test

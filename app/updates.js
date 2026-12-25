@@ -102,6 +102,7 @@ class Updates {
     progress = () => {},
     engine = () => require("electron-updater").autoUpdater,
     mandatory = false,
+    health,
   }) {
     Object.assign(this, {
       tr,
@@ -117,6 +118,7 @@ class Updates {
       engine,
       progress,
       mandatory,
+      health,
     });
     this.current = app.getVersion();
     this.required = false;
@@ -156,6 +158,7 @@ class Updates {
     let autoInstallVersion = null;
     try {
       const candidate = await this.latest();
+      this.health?.("checked");
       if (silent && !this.enabled) return;
       this.offer = candidate;
       if (!candidate) {
@@ -174,6 +177,7 @@ class Updates {
         this.announce?.(candidate.version);
       }
     } catch {
+      this.health?.("failed");
       if (this.status?.phase === "checking" || !this.offer) {
         this.offer = null;
         this.publish("offline");
@@ -201,6 +205,7 @@ class Updates {
       this.beforeRestart();
       this.updater.quitAndInstall(true, true);
     } catch {
+      this.health?.("failed");
       this.ready = null;
       this.publish("retry");
     } finally {
@@ -241,6 +246,7 @@ class Updates {
     if (manual) this.progress(this.tr("Checking for updates…"));
     try {
       const update = this.ready || (await this.latest());
+      this.health?.("checked");
       if (!update) {
         if (manual)
           await this.confirm(
@@ -319,6 +325,7 @@ class Updates {
         this.updater.quitAndInstall();
       }
     } catch {
+      this.health?.("failed");
       if (manual) await this.failure();
     } finally {
       this.checking = false;

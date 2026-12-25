@@ -127,6 +127,7 @@ function start(adapter) {
     notify("wake", "Starting local speech recognition");
     const failed = () => {
       if (listener === child) {
+        adapter.wakeQuality?.("mic_error");
         disableWake();
         notify(
           "error",
@@ -155,6 +156,7 @@ function start(adapter) {
         }
         // Heard without enough confidence: never run it. Stop still stops.
         if (line.startsWith("UNSURE ")) {
+          adapter.wakeQuality?.("false_trigger");
           const doubt = session.doubt(line.slice(7));
           if (doubt === "stop") {
             chime("off");
@@ -166,6 +168,7 @@ function start(adapter) {
         if (!line.startsWith("HEARD ")) return;
         const cmd = session.hear(line.slice(6), Date.now(), cloud);
         if (!cmd) return;
+        adapter.wakeQuality?.("triggered");
         if (cmd === "stop") {
           chime("off");
           halt();
@@ -566,7 +569,10 @@ function start(adapter) {
     try {
       // The site is open already: use that tab instead of a new one.
       const reused = await adapter.reusePage?.(dest);
-      if (id !== generation) return "blocked";
+      if (id !== generation) {
+        adapter.commandResult?.("cancelled");
+        return "blocked";
+      }
       const where = reused ? "the tab that was open" : await openPage(dest);
       if (id === generation) {
         adapter.opened?.(dest, where);
@@ -575,6 +581,7 @@ function start(adapter) {
           : "google";
         expires = Date.now() + 120000;
         notify("done", "Opened " + lastSite + " in " + where);
+        adapter.commandResult?.("ok");
         return "opened";
       }
     } catch {
@@ -583,6 +590,7 @@ function start(adapter) {
     } finally {
       openingPage = false;
     }
+    adapter.commandResult?.("error");
     return "blocked";
   }
   ipcMain.handle("friday:action", async (e, op, data) => {
@@ -625,6 +633,19 @@ function start(adapter) {
     }
     if (op === "analytics" && typeof data === "boolean" && w.isFocused()) {
       await adapter.setAnalytics(data);
+      return state();
+    }
+    if (
+      op === "osmodivePlan" &&
+      data &&
+      typeof data === "object" &&
+      Number.isInteger(data.lane_count) &&
+      ["confirmed", "rejected", "failed"].includes(data.status)
+    ) {
+      adapter.osmodivePlan?.({
+        lane_count: data.lane_count,
+        status: data.status,
+      });
       return state();
     }
     if (op === "scan" || op === "install" || op === "daily") {
